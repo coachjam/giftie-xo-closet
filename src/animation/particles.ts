@@ -92,12 +92,12 @@ function sampleWelcomeTypographyTargets(
 
         const imageData = ctx.getImageData(0, 0, width, height).data;
         const hits: Array<[number, number]> = [];
-        const step = 3;
+        const step = 2;
 
         for (let y = 0; y < height; y += step) {
           for (let x = 0; x < width; x += step) {
             const alpha = imageData[(y * width + x) * 4 + 3];
-            if (alpha > 90) {
+            if (alpha > 95) {
               const nx = (x / width - 0.5) * scaleX;
               const ny = -(y / height - 0.5) * scaleY;
               hits.push([nx, ny]);
@@ -106,19 +106,19 @@ function sampleWelcomeTypographyTargets(
         }
 
         if (hits.length > 60) {
-          // 72% of particles outline the lettering; 28% remain as soft floating halo dust.
-          const letterCount = Math.floor(count * 0.72);
+          // 74% of particles outline the lettering; 26% remain as delicate floating halo dust.
+          const letterCount = Math.floor(count * 0.74);
           for (let i = 0; i < count; i += 1) {
             const i3 = i * 3;
             if (i < letterCount) {
               const sample = hits[Math.floor(rand() * hits.length)];
-              targets[i3] = sample[0] + (rand() - 0.5) * 0.045;
-              targets[i3 + 1] = sample[1] + (rand() - 0.5) * 0.045;
-              targets[i3 + 2] = (rand() - 0.5) * 0.35;
+              targets[i3] = sample[0] + (rand() - 0.5) * 0.024;
+              targets[i3 + 1] = sample[1] + (rand() - 0.5) * 0.024;
+              targets[i3 + 2] = (rand() - 0.5) * 0.22;
             } else {
               const angle = rand() * Math.PI * 2;
-              const rx = (scaleX * 0.58) * (0.65 + rand() * 0.65);
-              const ry = (scaleY * 0.85) * (0.65 + rand() * 0.75);
+              const rx = scaleX * 0.62 * (0.62 + rand() * 0.68);
+              const ry = scaleY * 0.88 * (0.62 + rand() * 0.78);
               targets[i3] = Math.cos(angle) * rx;
               targets[i3 + 1] = Math.sin(angle) * ry;
               targets[i3 + 2] = (rand() - 0.5) * 2.2;
@@ -240,12 +240,12 @@ const OPENING_PARTICLE_VERTEX_SHADER = /* glsl */ `
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
-    float sizeAttenuation = 165.0 / max(-mvPosition.z, 1.2);
-    float dustBloom = 1.0 + sin(d * 3.14159265) * 0.65;
-    gl_PointSize = clamp(aScale * uPixelRatio * sizeAttenuation * dustBloom, 1.5, 42.0);
+    float sizeAttenuation = 52.0 / max(-mvPosition.z, 1.8);
+    float dustBloom = 1.0 + sin(d * 3.14159265) * 0.45;
+    gl_PointSize = clamp(aScale * uPixelRatio * sizeAttenuation * dustBloom, 1.5, 15.0 * uPixelRatio);
 
     float fadeOut = 1.0 - smoothstep(0.74, 1.0, d);
-    vAlpha = emerge * fadeOut * (0.42 + aDepth * 0.45);
+    vAlpha = emerge * fadeOut * (0.45 + aDepth * 0.45);
     vColorMix = clamp(aSeed * 0.7 + aDepth * 0.3 + d * 0.25, 0.0, 1.0);
     vDissolve = d;
   }
@@ -265,13 +265,13 @@ const OPENING_PARTICLE_FRAGMENT_SHADER = /* glsl */ `
     float dist = length(centered);
     if (dist > 0.5) discard;
 
-    // Soft glowing orb with a luminous inner pearl-violet core
-    float softHalo = smoothstep(0.5, 0.04, dist);
-    float innerCore = smoothstep(0.24, 0.0, dist);
+    // Fine luminous dust mote with crisp pearl-violet glint core
+    float softHalo = smoothstep(0.5, 0.08, dist);
+    float innerCore = smoothstep(0.22, 0.0, dist);
     vec3 color = mix(uPrimaryColor, uSecondaryColor, vColorMix);
-    color = mix(color, vec3(0.98, 0.95, 1.0), innerCore * 0.35);
+    color = mix(color, vec3(0.99, 0.96, 1.0), innerCore * 0.5);
 
-    float alpha = softHalo * vAlpha * uOpacity * (1.0 + sin(vDissolve * 3.14159265) * 0.22);
+    float alpha = (softHalo * 0.78 + innerCore * 0.22) * vAlpha * uOpacity * (1.0 + sin(vDissolve * 3.14159265) * 0.2);
     if (alpha < 0.01) discard;
 
     gl_FragColor = vec4(color, alpha);
@@ -325,7 +325,8 @@ export function createOpeningParticleField(
 
     const depth = rand();
     depths[i] = depth;
-    scales[i] = (0.28 + rand() * 0.62) * (0.7 + depth * 0.65);
+    // Skewed fine-dust size distribution: mostly crisp tiny motes with rare soft bokeh glints.
+    scales[i] = (0.14 + Math.pow(rand(), 1.9) * 0.34) * (0.75 + depth * 0.45);
     seeds[i] = rand();
   }
 

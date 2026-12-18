@@ -33,6 +33,7 @@ export function SceneOverlay() {
   const isReducedMotion = useExperienceStore((state) => state.isReducedMotion);
   const error = useExperienceStore((state) => state.error);
 
+  const isExperienceReady = status !== 'INITIALIZING' && status !== 'LOADING';
   const isLight = currentScene.atmosphere.isLightTheme;
   const isAwakening = currentScene.id === 'awakening';
   const isWelcome = currentScene.id === 'welcome';
@@ -84,6 +85,11 @@ export function SceneOverlay() {
     );
   }
 
+  // Keep overlay unmounted during boot/loading so opening delays never tick underneath the loader.
+  if (!isExperienceReady) {
+    return null;
+  }
+
   return (
     <>
       {/* Non-blocking purple dust atmospheric veil during transitions */}
@@ -100,13 +106,13 @@ export function SceneOverlay() {
       )}
 
       <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between overflow-hidden px-5 py-5 sm:px-10 sm:py-8">
-        {/* Top-left quiet wordmark (fades softly after Scene 01 stillness) */}
+        {/* Top-left quiet wordmark (arrives only after Scene 01 particle ring converges) */}
         <motion.header
           initial={isAwakening && !isReducedMotion ? { opacity: 0 } : false}
           animate={{ opacity: 1 }}
           transition={{
-            duration: isReducedMotion ? 0.15 : 0.9,
-            delay: isAwakening && !isReducedMotion ? 1.55 : 0,
+            duration: isReducedMotion ? 0.15 : 0.85,
+            delay: isAwakening && !isReducedMotion ? 3.8 : 0,
           }}
           className="flex items-center justify-between pr-24"
         >
@@ -142,15 +148,15 @@ export function SceneOverlay() {
                 <Credits />
               </motion.div>
             ) : isAwakening ? (
-              /* Scene 01 — The White Beginning (calm stillness -> luminous pearl arrival) */
+              /* Scene 01 — Text appears strictly after particle convergence (3.35s) */
               <motion.div
                 key="scene-awakening"
                 initial={{ opacity: 0, y: isReducedMotion ? 0 : 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: isReducedMotion ? 0 : -10 }}
                 transition={{
-                  duration: isReducedMotion ? 0.2 : 1.15,
-                  delay: isReducedMotion ? 0 : 1.45,
+                  duration: isReducedMotion ? 0.2 : 1.05,
+                  delay: isReducedMotion ? 0 : 3.35,
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 className="flex max-w-lg flex-col items-center"
@@ -170,15 +176,15 @@ export function SceneOverlay() {
                 <div className="mt-7 h-px w-12 bg-royal-purple/30" aria-hidden="true" />
               </motion.div>
             ) : isWelcome ? (
-              /* Scenes 02–04 — Welcome Formation, First Invitation & Disintegration */
+              /* Scenes 02–04 — Text crystallizes out of settled particles (1.75s) */
               <motion.div
                 key="scene-welcome"
-                initial={{ opacity: 0, scale: isReducedMotion ? 1 : 0.96 }}
+                initial={{ opacity: 0, scale: isReducedMotion ? 1 : 0.97 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{
-                  duration: isReducedMotion ? 0.2 : 1.05,
-                  delay: isReducedMotion ? 0 : 0.45,
+                  duration: isReducedMotion ? 0.2 : 0.95,
+                  delay: isReducedMotion ? 0 : 1.75,
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 className="flex w-full max-w-xl flex-col items-center"
@@ -219,15 +225,15 @@ export function SceneOverlay() {
                       GIFTIE XO CLOSET
                     </h1>
 
-                    {/* Subtle pearl light-sweep shimmer across settled headline */}
+                    {/* Subtle pearl light-sweep shimmer synced to 2.45s after settled headline */}
                     {!isReducedMotion && welcomeDissolve === 0 && (
                       <motion.span
                         aria-hidden="true"
                         initial={{ x: '-120%', opacity: 0 }}
                         animate={{ x: '220%', opacity: [0, 0.55, 0] }}
                         transition={{
-                          delay: 1.55,
-                          duration: 1.5,
+                          delay: 2.45,
+                          duration: 1.25,
                           ease: 'easeInOut',
                         }}
                         className="pointer-events-none absolute inset-y-0 left-0 w-1/3 -skew-x-12"
@@ -305,8 +311,8 @@ export function SceneOverlay() {
           initial={isAwakening && !isReducedMotion ? { opacity: 0 } : false}
           animate={{ opacity: 1 - welcomeDissolve * 0.85 }}
           transition={{
-            duration: isReducedMotion ? 0.15 : 0.9,
-            delay: isAwakening && !isReducedMotion ? 2.25 : 0,
+            duration: isReducedMotion ? 0.15 : 0.85,
+            delay: isAwakening && !isReducedMotion ? 3.85 : 0,
           }}
           className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 pb-1"
         >
@@ -329,7 +335,7 @@ export function SceneOverlay() {
                     }
                   : {
                       duration: isReducedMotion ? 0.18 : 0.75,
-                      delay: isWelcome && !isReducedMotion ? 1.25 : 0,
+                      delay: isWelcome && !isReducedMotion ? 2.75 : 0,
                       ease: [0.16, 1, 0.3, 1],
                     }
               }

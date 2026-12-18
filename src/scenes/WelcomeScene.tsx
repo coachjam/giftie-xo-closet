@@ -60,6 +60,7 @@ interface WelcomeChoreographyState {
   reveal: number;
   gather: number;
   swirl: number;
+  particleOpacity: number;
   auraOpacity: number;
   sheen: number;
   butterflyVisibility: number;
@@ -70,9 +71,11 @@ interface WelcomeChoreographyState {
  *
  * Particles coalesce into a luminous "WELCOME TO / GIFTIE XO CLOSET" particle
  * constellation surrounded by gently floating lavender-violet dust and the
- * recurring purple butterfly. When the visitor initiates the swipe transition,
- * the constellation rotates around its center, bursts into scattering purple
- * dust, swells toward the camera, and clears cleanly into the next chapter.
+ * recurring purple butterfly. Once settled, the editorial title crystallizes
+ * cleanly out of the particles while ambient dust shimmers softly around it.
+ * When the visitor initiates the swipe transition, the constellation boosts,
+ * rotates around its center, bursts into scattering purple dust, swells toward
+ * the camera, and clears cleanly into the next chapter.
  */
 export function WelcomeScene(props: SceneComponentProps) {
   const { dragProgress, transitionProgress, reducedMotion, qualityProfile } = props;
@@ -89,8 +92,9 @@ export function WelcomeScene(props: SceneComponentProps) {
 
   const choreographyRef = useRef<WelcomeChoreographyState>({
     reveal: 1,
-    gather: reducedMotion ? 1 : 0.16,
-    swirl: reducedMotion ? 0.08 : 1.25,
+    gather: reducedMotion ? 1 : 0.08,
+    swirl: reducedMotion ? 0.08 : 1.35,
+    particleOpacity: reducedMotion ? 0.52 : 0.92,
     auraOpacity: reducedMotion ? 0.48 : 0,
     sheen: -0.6,
     butterflyVisibility: reducedMotion ? 0.9 : 0,
@@ -158,6 +162,7 @@ export function WelcomeScene(props: SceneComponentProps) {
       state.reveal = 1;
       state.gather = 1;
       state.swirl = 0.08;
+      state.particleOpacity = 0.52;
       state.auraOpacity = 0.48;
       state.sheen = -0.6;
       state.butterflyVisibility = 0.9;
@@ -165,9 +170,10 @@ export function WelcomeScene(props: SceneComponentProps) {
       return;
     }
 
-    state.reveal = 0.85;
-    state.gather = 0.16;
-    state.swirl = 1.25;
+    state.reveal = 0.88;
+    state.gather = 0.08;
+    state.swirl = 1.35;
+    state.particleOpacity = 0.92;
     state.auraOpacity = 0;
     state.sheen = -0.6;
     state.butterflyVisibility = 0;
@@ -178,11 +184,12 @@ export function WelcomeScene(props: SceneComponentProps) {
       sceneId: 'welcome',
     });
 
+    // 0.0s -> 1.75s: Particles gather first into the Welcome constellation
     tl.to(
       state,
       {
         reveal: 1,
-        duration: 0.5,
+        duration: 0.45,
         ease: 'power1.out',
       },
       0,
@@ -191,38 +198,49 @@ export function WelcomeScene(props: SceneComponentProps) {
         state,
         {
           gather: 1,
-          swirl: 0.1,
-          duration: 1.65,
+          swirl: 0.08,
+          duration: 1.7,
           ease: 'power3.out',
         },
-        0.06,
+        0.05,
       )
       .to(
         state,
         {
-          auraOpacity: 0.54,
+          auraOpacity: 0.52,
           duration: 1.25,
           ease: 'power2.out',
         },
-        0.35,
+        0.4,
       )
       .to(
         state,
         {
           butterflyVisibility: 1,
-          duration: 1.25,
+          duration: 1.2,
           ease: 'power2.out',
         },
-        0.85,
+        1.0,
       )
+      // 1.75s -> 2.55s: Soften settled constellation as crisp editorial title crystallizes out of it
+      .to(
+        state,
+        {
+          particleOpacity: 0.54,
+          duration: 0.85,
+          ease: 'power2.out',
+        },
+        1.75,
+      )
+      // 2.45s -> 3.65s: Subtle pearl light sweep across the settled formation
       .to(
         state,
         {
           sheen: 1.65,
-          duration: 1.5,
+          duration: 1.25,
           ease: 'power2.inOut',
         },
-        1.55,
+        2.45,
       );
 
     return () => {
@@ -260,7 +278,9 @@ export function WelcomeScene(props: SceneComponentProps) {
       uniforms.uDissolve.value = dissolve;
       uniforms.uDrag.value = dampedDragRef.current;
       uniforms.uReducedMotion.value = reducedMotion ? 1 : 0;
-      uniforms.uOpacity.value = reducedMotion ? 0.82 * (1 - dissolve) : 0.86;
+      // Boost dust visibility during disintegration scatter so typography clearly bursts back into purple dust
+      const activeOpacity = THREE.MathUtils.lerp(state.particleOpacity, 0.94, Math.min(dissolve * 2.2, 1));
+      uniforms.uOpacity.value = reducedMotion ? 0.52 * (1 - dissolve) : activeOpacity;
     }
 
     const auraMat = auraMaterialRef.current;

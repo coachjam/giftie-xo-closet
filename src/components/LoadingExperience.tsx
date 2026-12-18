@@ -22,7 +22,7 @@ export function LoadingExperience() {
           key="loading-experience"
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: isReducedMotion ? 0.15 : 0.65, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: isReducedMotion ? 0.12 : 0.45, ease: [0.16, 1, 0.3, 1] }}
           className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-pearl-white px-6 text-center text-night-violet"
           role="status"
           aria-live="polite"

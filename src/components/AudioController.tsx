@@ -1,8 +1,10 @@
 'use client';
 
 import { Volume2, VolumeX } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useAudio } from '@/src/hooks/useAudio';
 import { useScene } from '@/src/hooks/useScene';
+import { useExperienceStore } from '@/src/store/useExperienceStore';
 
 /**
  * Accessible centralized audio control respecting browser autoplay restrictions
@@ -10,13 +12,28 @@ import { useScene } from '@/src/hooks/useScene';
  */
 export function AudioController() {
   const { isUnlocked, isMuted, toggleMute } = useAudio();
-  const { currentScene } = useScene();
+  const { currentScene, status } = useScene();
+  const isReducedMotion = useExperienceStore((state) => state.isReducedMotion);
+
+  const isExperienceReady = status !== 'INITIALIZING' && status !== 'LOADING';
+  if (!isExperienceReady) {
+    return null;
+  }
 
   const isLight = currentScene.atmosphere.isLightTheme;
+  const isAwakening = currentScene.id === 'awakening';
   const isAudible = isUnlocked && !isMuted;
 
   return (
-    <div className="pointer-events-none fixed top-0 right-0 z-30 p-4 sm:p-6">
+    <motion.div
+      initial={isAwakening && !isReducedMotion ? { opacity: 0 } : false}
+      animate={{ opacity: 1 }}
+      transition={{
+        duration: isReducedMotion ? 0.15 : 0.85,
+        delay: isAwakening && !isReducedMotion ? 3.8 : 0,
+      }}
+      className="pointer-events-none fixed top-0 right-0 z-30 p-4 sm:p-6"
+    >
       <button
         type="button"
         data-no-swipe="true"
@@ -38,6 +55,6 @@ export function AudioController() {
           {isAudible ? 'Sound On' : 'Sound Off'}
         </span>
       </button>
-    </div>
+    </motion.div>
   );
 }

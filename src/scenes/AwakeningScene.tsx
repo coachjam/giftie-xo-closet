@@ -13,6 +13,7 @@ import { createManagedTimeline, killTimeline } from '@/src/animation/timelines';
 import { COLOR_PALETTE } from '@/src/config/experience';
 import { SceneAtmosphereRig } from '@/src/scenes/SceneAtmosphereRig';
 import { PurpleButterflyMotif } from '@/src/scenes/shared/PurpleButterflyMotif';
+import { useExperienceStore } from '@/src/store/useExperienceStore';
 import type { SceneComponentProps } from '@/src/types/scene';
 
 const PULSE_VERTEX_SHADER = /* glsl */ `
@@ -81,6 +82,8 @@ interface AwakeningChoreographyState {
  */
 export function AwakeningScene(props: SceneComponentProps) {
   const { dragProgress, transitionProgress, reducedMotion, qualityProfile } = props;
+  const status = useExperienceStore((state) => state.status);
+  const isExperienceReady = status !== 'INITIALIZING' && status !== 'LOADING';
   const viewportWidth = useThree((state) => state.size.width);
   const viewportHeight = useThree((state) => state.size.height);
   const aspectBucket = viewportWidth / Math.max(viewportHeight, 1) < 0.85 ? 0.65 : 1.6;
@@ -155,9 +158,20 @@ export function AwakeningScene(props: SceneComponentProps) {
     };
   }, [aspectBucket, qualityProfile, reducedMotion]);
 
-  // GSAP Scene 01 entrance sequence managed through the shared timeline registry.
+  // GSAP Scene 01 entrance sequence begins strictly after boot/loading veil clears.
   useEffect(() => {
     const state = choreographyRef.current;
+
+    if (!isExperienceReady) {
+      state.reveal = 0;
+      state.gather = 0;
+      state.swirl = 1.55;
+      state.pulse = 0;
+      state.haloOpacity = 0;
+      state.butterflyVisibility = 0;
+      butterflyVisRef.current = 0;
+      return;
+    }
 
     if (reducedMotion) {
       state.reveal = 1;
@@ -183,50 +197,50 @@ export function AwakeningScene(props: SceneComponentProps) {
       sceneId: 'awakening',
     });
 
-    // 1.15s calm pearl-white stillness before first violet particles arrive
+    // 0.9s calm pearl-white stillness -> particles enter -> converge into circular halo -> pulse -> butterfly
     tl.to(
       state,
       {
         reveal: 1,
-        duration: 1.65,
+        duration: 1.4,
         ease: 'power2.out',
       },
-      1.15,
+      0.9,
     )
       .to(
         state,
         {
           gather: 1,
-          swirl: 0.22,
-          duration: 2.15,
+          swirl: 0.18,
+          duration: 1.85,
           ease: 'power2.inOut',
         },
-        1.8,
+        1.45,
       )
       .to(
         state,
         {
           pulse: 0.78,
-          haloOpacity: 0.65,
-          duration: 1.9,
+          haloOpacity: 0.62,
+          duration: 1.65,
           ease: 'power2.out',
         },
-        2.1,
+        1.85,
       )
       .to(
         state,
         {
           butterflyVisibility: 1,
-          duration: 1.35,
+          duration: 1.25,
           ease: 'power2.out',
         },
-        2.95,
+        2.5,
       );
 
     return () => {
       killTimeline('opening:awakening-sequence');
     };
-  }, [reducedMotion]);
+  }, [isExperienceReady, reducedMotion]);
 
   useFrame((_, delta) => {
     const dt = Math.min(Math.max(delta, 0), 0.1);
