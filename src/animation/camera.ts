@@ -1,0 +1,122 @@
+import gsap from 'gsap';
+import * as THREE from 'three';
+import { dampVector3 } from '@/src/animation/physics';
+import { createManagedTimeline } from '@/src/animation/timelines';
+import type { CameraShotConfig } from '@/src/types/animation';
+import type { SceneCameraPreset, SceneId } from '@/src/types/scene';
+
+// Pre-allocated scratch vectors to ensure zero per-frame allocations in render loops.
+const _targetPosition = new THREE.Vector3();
+const _targetLookAt = new THREE.Vector3();
+const _currentLookAt = new THREE.Vector3();
+
+/**
+ * Smoothly damps a Three.js PerspectiveCamera toward a scene camera preset
+ * with optional proportional drag parallax.
+ */
+export function applyDampedCameraPreset(
+  camera: THREE.PerspectiveCamera,
+  preset: SceneCameraPreset,
+  dragProgress: number,
+  deltaSec: number,
+  reducedMotion: boolean,
+): void {
+  const dragOffsetX = reducedMotion ? 0 : dragProgress * 0.85;
+  const dragOffsetZ = reducedMotion ? 0 : Math.abs(dragProgress) * 0.35;
+
+  _targetPosition.set(
+    preset.position.x + dragOffsetX,
+    preset.position.y,
+    preset.position.z - dragOffsetZ,
+  );
+  _targetLookAt.set(
+    preset.target.x + dragOffsetX * 0.35,
+    preset.target.y,
+    preset.target.z,
+  );
+
+  const dampingLambda = reducedMotion ? 18 : 4.2;
+  dampVector3(camera.position, _targetPosition, dampingLambda, deltaSec);
+  dampVector3(_currentLookAt, _targetLookAt, dampingLambda, deltaSec);
+  camera.lookAt(_currentLookAt);
+
+  if (Math.abs(camera.fov - preset.fov) > 0.05) {
+    camera.fov = THREE.MathUtils.damp(
+      camera.fov,
+      preset.fov,
+      dampingLambda,
+      Math.min(deltaSec, 0.1),
+    );
+    camera.updateProjectionMatrix();
+  }
+}
+
+/**
+ * Creates a managed GSAP timeline for scripted cinematic camera shots in future phases.
+ */
+export function createCameraShotTimeline(
+  sceneId: SceneId,
+  shotId: string,
+  camera: THREE.PerspectiveCamera,
+  shot: CameraShotConfig,
+  reducedMotion = false,
+): gsap.core.Timeline {
+  const duration = reducedMotion ? Math.min(shot.durationSec * 0.3, 0.4) : shot.durationSec;
+  const lookAtState = {
+    x: shot.fromTarget.x,
+    y: shot.fromTarget.y,
+    z: shot.fromTarget.z,
+  };
+
+  camera.position.set(shot.fromPosition.x, shot.fromPosition.y, shot.fromPosition.z);
+  camera.lookAt(lookAtState.x, lookAtState.y, lookAtState.z);
+
+  const timeline = createManagedTimeline({
+    id: `camera:${sceneId}:${shotId}`,
+    sceneId,
+    durationSec: duration,
+    ease: shot.ease ?? 'power2.inOut',
+  });
+
+  timeline.to(
+    camera.position,
+    {
+      x: shot.toPosition.x,
+      y: shot.toPosition.y,
+      z: shot.toPosition.z,
+      duration,
+      ease: shot.ease ?? 'power2.inOut',
+    },
+    0,
+  );
+
+  timeline.to(
+    lookAtState,
+    {
+      x: shot.toTarget.x,
+      y: shot.toTarget.y,
+      z: shot.toTarget.z,
+      duration,
+      ease: shot.ease ?? 'power2.inOut',
+      onUpdate: () => {
+        camera.lookAt(lookAtState.x, lookAtState.y, lookAtState.z);
+      },
+    },
+    0,
+  );
+
+  if (shot.fov !== undefined) {
+    timeline.to(
+      camera,
+      {
+        fov: shot.fov,
+        duration,
+        ease: shot.ease ?? 'power2.inOut',
+        onUpdate: () => camera.updateProjectionMatrix(),
+      },
+      0,
+    );
+  }
+
+  return timeline;
+}

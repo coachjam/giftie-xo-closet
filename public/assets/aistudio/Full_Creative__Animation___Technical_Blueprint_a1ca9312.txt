@@ -1,0 +1,380 @@
+GIFTIE XO CLOSET
+
+Full Creative, Animation & Technical Blueprint
+
+Project type: Interactive cinematic storytelling website
+Creative director & developer: Joel Amosu (JAM)
+Dedicated to: Giftie XO — The Purple Pearl
+Visual direction: Hybrid 3D fantasy and magical realism
+Audio direction: Emotional piano and environmental sound design
+
+---
+
+ACT I — THE AWAKENING
+
+Scene 01: The White Beginning
+
+Environment
+
+- Full-screen canvas.
+- Background: extremely light lavender, almost white.
+- Soft atmospheric lighting.
+- No visible interface elements initially.
+
+Animation sequence
+
+1. Hold the nearly white screen for approximately 1.5 seconds.
+2. Introduce isolated purple particles from random screen edges.
+3. Particles slowly multiply.
+4. Introduce subtle depth, with foreground and background particles moving at different speeds.
+5. Particles gradually converge into a circular formation.
+6. A soft lavender light pulse expands from the centre.
+
+Scene 02: The Welcome
+
+The particle formation transforms into elegant typography.
+
+Text:
+
+WELCOME TO
+
+GIFTIE XO CLOSET
+
+Typography animation
+
+- Small particles form the individual letters.
+- The lettering materializes progressively.
+- A soft light sweep crosses the text.
+- The finished lettering settles into position.
+- Subtle floating particles remain around the title.
+
+Scene 03: The First Invitation
+
+Text:
+
+Swipe left to discover something special.
+
+Interaction
+
+- An animated arrow points left.
+- The arrow moves gently in a repeating horizontal motion.
+- The visitor can drag using touch or mouse.
+- The entire scene responds to drag distance.
+- On release beyond the interaction threshold, transition to the next scene.
+- If idle, repeat a gentle arrow invitation after a delay.
+
+Scene 04: The Disintegration
+
+When the visitor moves forward:
+
+1. The title begins rotating around its centre.
+2. Individual letters separate.
+3. Letter fragments break into thousands of purple particles.
+4. Particles scatter in different directions.
+5. The camera follows some particles into the foreground.
+6. The screen fills with purple dust.
+7. The particles gradually clear to reveal the next environment.
+
+---
+
+ACT II — THE PHILOSOPHY OF TIME
+
+Scene 05: The Clock's Arrival
+
+Environment
+A soft lavender atmospheric space with subtle floating dust.
+
+Main object
+A large, detailed antique-inspired clock.
+
+Animation
+
+1. The clock enters from above.
+2. It descends with realistic acceleration.
+3. It lands with a controlled bounce.
+4. A circular energy ripple spreads across the environment.
+5. The clock settles into place.
+6. Its hands begin ticking.
+
+Text appears:
+
+"Some people watch time pass."
+
+The clock continues ticking while the environment becomes quieter.
+
+Scene 06: Through the Purple Dust
+
+The clock begins moving forward.
+
+A massive, thick purple dust cloud appears ahead.
+
+Animation sequence
+
+- Camera transitions into a tracking shot.
+- Clock advances towards the dust.
+- Dust reacts to its movement.
+- Foreground particles briefly obscure the clock.
+- Volumetric light rays appear inside the cloud.
+- The camera travels through the dust alongside the clock.
+- The clock emerges on the other side.
+- The dust cloud disperses behind it.
+
+Text reveals progressively:
+
+"But some people keep moving, regardless of what time says."
+
+The words should appear in synchronisation with the clock's movement.
+
+Scene 07: The Clock's Second Journey
+
+The clock begins rotating.
+
+Its hands spin rapidly.
+
+The camera circles around the clock.
+
+A purple energy trail follows its movement.
+
+The clock moves towards the camera and gradually dissolves into particles.
+
+Text:
+
+SWIPE LEFT AGAIN
+
+TO REVEAL HER WORLD.
+
+A left-facing arrow appears.
+
+---
+
+ACT III — THE PURPLE WORLD
+
+Scene 08: The Forest Reveal
+
+The visitor swipes left.
+
+The camera travels through a curtain of particles.
+
+The particles transform into glowing butterflies.
+
+The camera emerges into a magical purple forest.
+
+Environment components
+
+- Tall purple and lavender trees.
+- Layered forest depth.
+- Lavender flowers and vegetation.
+- Purple butterflies with independent flight paths.
+- Glowing atmospheric particles.
+- Soft volumetric lighting.
+- A reflective purple lake.
+- Gentle environmental movement.
+
+Camera direction
+The camera travels slowly through the trees towards the lake.
+
+Tree branches move subtly.
+
+Butterflies occasionally cross the foreground.
+
+The lake becomes increasingly visible.
+
+Scene 09: The Lake Awakening
+
+The camera approaches the lake.
+
+A reflection of the purple environment appears on the water.
+
+Small ripples develop.
+
+A butterfly flies close to the camera.
+
+The scene briefly focuses on its wings before returning to the lake.
+
+The water becomes the transition surface for the photographs.
+
+Scene 10: The Three Portrait Reveals
+
+The three supplied photographs are introduced individually.
+
+Photograph One
+
+- A butterfly approaches the camera.
+- Its wings release purple particles.
+- Particles form the first photograph.
+- The photograph materializes organically above the lake.
+
+Photograph Two
+
+- A circular ripple expands across the water.
+- The second photograph rises from the lake's reflection.
+- Water-like particles transition into its edges.
+- The photograph settles into the environment.
+
+Photograph Three
+
+- Multiple butterflies fly together.
+- They scatter in a coordinated movement.
+- The third photograph materializes behind them.
+- A soft light sweep reveals the image.
+
+All three photographs remain visible.
+
+Scene 11: The Geometric Transformation
+
+The three photographs begin orbiting one another.
+
+Their edges gradually dissolve into particles.
+
+The particles form:
+
+1. A circular formation.
+2. A diamond formation.
+3. A rotating three-dimensional composition.
+
+The camera moves around the composition.
+
+All three particle formations converge towards the centre.
+
+A bright purple light expands.
+
+The particles reconstruct the three photographs into a unified portrait arrangement.
+
+Scene 12: The Purple Pearl
+
+The camera settles.
+
+Her name emerges from the particle formation:
+
+GIFTIE XO
+
+The subtitle appears:
+
+THE PURPLE PEARL
+
+Supporting text:
+
+"Every journey has a story, every story has someone who refuses to stop."
+
+Visual treatment
+
+- Elegant serif typography.
+- Soft violet illumination.
+- Subtle floating particles.
+- Three photographs arranged as one composition.
+- A slow camera push towards the centre.
+
+This is the primary identity reveal.
+
+---
+
+ACT IV — THE MESSAGE
+
+Scene 13: The Photographs Ascend
+
+The three photographs begin separating.
+
+Their edges soften.
+
+They transition into fluid-like forms.
+
+The images travel upwards, like water flowing against gravity.
+
+The lake reflects their movement.
+
+The camera follows them briefly.
+
+They disappear towards the top of the environment.
+
+The lake becomes still.
+
+Scene 14: The Ancient Wooden Monument
+
+A giant wooden structure begins emerging from the lake.
+
+Environment
+
+- Massive natural wooden surface.
+- Detailed wood grain.
+- Purple vines growing around the structure.
+- Small flowers blooming at its base.
+- Water cascading from the sides.
+- Soft magical illumination.
+
+The camera slowly approaches the structure.
+
+A subtle light travels across its surface.
+
+Scene 15: The Quote Engraving
+
+The quote appears as if an invisible force is engraving it into the wood.
+
+"Don't watch the clock; do what it does. Keep going."
+
+Animation
+
+1. Fine glowing lines trace the lettering.
+2. Individual words gradually become visible.
+3. The wooden surface receives a subtle violet glow.
+4. A light sweep travels across the finished quotation.
+5. A butterfly lands near the inscription.
+
+The camera holds the composition to give the visitor time to appreciate the message.
+
+---
+
+ACT V — THE FAREWELL
+
+Scene 16: The World Dissolves
+
+The butterflies begin leaving.
+
+The trees slowly dissolve into particles.
+
+The flowers fade into tiny points of light.
+
+The lake loses its purple reflection.
+
+The wooden monument breaks into glowing fragments.
+
+All particles gradually travel towards the centre.
+
+The centre becomes increasingly bright.
+
+The environment transitions into white.
+
+Scene 17: The Final Message
+
+The screen becomes almost completely white.
+
+After a short pause, elegant text appears:
+
+THANK YOU FOR VISITING MY CLOSET.
+
+An experience created especially for
+
+GIFTIE XO
+
+A small purple heart appears.
+
+Scene 18: The Credits
+
+The final credits appear:
+
+CREATED WITH IMAGINATION AND PURPOSE
+
+DEVELOPED BY
+
+JOEL AMOSU
+
+JAM
+
+A few purple particles float around the credits.
+
+The particles slowly disappear.
+
+The experience ends.
+
+---
+
+END OF CREATIVE BLUEPRINT
