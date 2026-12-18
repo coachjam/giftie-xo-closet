@@ -256,7 +256,7 @@ export function AwakeningScene(props: SceneComponentProps) {
     const state = choreographyRef.current;
     butterflyVisRef.current = state.butterflyVisibility;
 
-    // Gentle forward swell as Scene 01 transitions into Scene 02 (before midpoint swap)
+    // Full particle scatter burst as Scene 01 transitions into Scene 02 (before midpoint swap)
     const exitCurve =
       transitionProgress > 0
         ? THREE.MathUtils.smoothstep(Math.min(transitionProgress / 0.48, 1), 0, 1)
@@ -267,19 +267,20 @@ export function AwakeningScene(props: SceneComponentProps) {
       const { uniforms } = particles.material;
       uniforms.uTime.value = elapsedRef.current;
       uniforms.uReveal.value = state.reveal;
-      uniforms.uGather.value = THREE.MathUtils.clamp(state.gather - exitCurve * 0.28, 0, 1);
-      uniforms.uSwirl.value = state.swirl + exitCurve * 0.9;
-      uniforms.uDissolve.value = exitCurve * 0.35;
+      uniforms.uGather.value = THREE.MathUtils.clamp(state.gather - exitCurve * 0.45, 0, 1);
+      uniforms.uSwirl.value = state.swirl + exitCurve * 1.45;
+      uniforms.uDissolve.value = exitCurve;
       uniforms.uDrag.value = dampedDragRef.current;
       uniforms.uReducedMotion.value = reducedMotion ? 1 : 0;
-      uniforms.uOpacity.value = 0.88 * (1 - exitCurve * 0.35);
+      const scatterOpacity = THREE.MathUtils.lerp(0.88, 0.96, Math.min(exitCurve * 2.0, 1));
+      uniforms.uOpacity.value = reducedMotion ? 0.88 * (1 - exitCurve) : scatterOpacity;
     }
 
     const pulseMat = pulseMaterialRef.current;
     if (pulseMat) {
       pulseMat.uniforms.uTime.value = elapsedRef.current;
-      pulseMat.uniforms.uPulse.value = state.pulse + exitCurve * 0.22;
-      pulseMat.uniforms.uOpacity.value = state.haloOpacity * (1 - exitCurve * 0.75);
+      pulseMat.uniforms.uPulse.value = state.pulse + exitCurve * 0.35;
+      pulseMat.uniforms.uOpacity.value = state.haloOpacity * (1 - exitCurve * 0.9);
       pulseMat.uniforms.uReducedMotion.value = reducedMotion ? 1 : 0;
     }
   });

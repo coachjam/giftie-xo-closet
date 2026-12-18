@@ -3,6 +3,11 @@
 import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { computeDragResponse } from '@/src/animation/transitions';
+import {
+  CadenceWordsText,
+  KineticScatterText,
+  TypewriterPearlText,
+} from '@/src/components/CinematicText';
 import { Credits } from '@/src/components/Credits';
 import { BRAND_IDENTITY } from '@/src/config/experience';
 import { experienceController } from '@/src/engine/ExperienceController';
@@ -49,6 +54,12 @@ export function SceneOverlay() {
 
   const dragResponse = computeDragResponse(isReducedMotion ? 0 : dragProgress);
   const progressRatio = (sceneIndex + 1) / totalScenes;
+
+  // Scene 01 Awakening radial letter-scatter exit curve (maps 0..0.48 pre-midpoint into 0..1)
+  const awakeningDissolve =
+    isAwakening && transitionProgress > 0
+      ? Math.min(Math.max(transitionProgress / 0.48, 0), 1)
+      : 0;
 
   // Scene 04 Welcome disintegration curve (maps 0..0.48 pre-midpoint into 0..1)
   const welcomeDissolve =
@@ -106,15 +117,15 @@ export function SceneOverlay() {
   const promptDelay = isReducedMotion
     ? 0
     : isWelcome
-      ? 2.75
+      ? 3.85
       : isClock
-        ? 2.85
+        ? 3.6
         : isPurpleDust
-          ? 5.75
+          ? 5.25
           : isForest
-            ? 3.3
+            ? 3.65
             : isLake
-              ? 5.2
+              ? 5.45
               : 0;
 
   return (
@@ -177,236 +188,320 @@ export function SceneOverlay() {
                 <Credits />
               </motion.div>
             ) : isAwakening ? (
-              /* Scene 01 — Text appears strictly after particle convergence (3.35s) */
+              /* Scene 01 — Converges character-by-character after particles settle; scatters radially on exit */
               <motion.div
                 key="scene-awakening"
-                initial={{ opacity: 0, y: isReducedMotion ? 0 : 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: isReducedMotion ? 0 : -10 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
                 transition={{
-                  duration: isReducedMotion ? 0.2 : 1.05,
-                  delay: isReducedMotion ? 0 : 3.35,
-                  ease: [0.16, 1, 0.3, 1],
+                  duration: isReducedMotion ? 0.2 : 0.4,
+                  delay: isReducedMotion ? 0 : 3.1,
                 }}
                 className="flex max-w-lg flex-col items-center"
               >
                 <p className="font-cormorant text-xs font-medium tracking-[0.28em] uppercase text-deep-purple/75 sm:text-sm">
-                  {BRAND_IDENTITY.subtitle}
+                  <KineticScatterText
+                    text={BRAND_IDENTITY.subtitle}
+                    delay={isReducedMotion ? 0 : 3.15}
+                    charStagger={0.028}
+                    scatterProgress={awakeningDissolve}
+                    reducedMotion={isReducedMotion}
+                    spread={0.95}
+                  />
                 </p>
 
                 <h1 className="mt-4 font-playfair text-3xl font-medium tracking-[0.04em] text-night-violet text-balance sm:text-5xl">
-                  {BRAND_IDENTITY.title}
+                  <KineticScatterText
+                    text={BRAND_IDENTITY.title}
+                    delay={isReducedMotion ? 0 : 3.45}
+                    charStagger={0.042}
+                    scatterProgress={awakeningDissolve}
+                    reducedMotion={isReducedMotion}
+                    spread={1.25}
+                    breathe
+                  />
                 </h1>
 
-                <p className="mt-4 max-w-sm font-cormorant text-lg italic leading-relaxed text-deep-purple/80 text-balance sm:text-xl">
-                  {currentScene.subtitle}
-                </p>
-
-                <div className="mt-7 h-px w-12 bg-royal-purple/30" aria-hidden="true" />
-              </motion.div>
-            ) : isWelcome ? (
-              /* Scenes 02–04 — Text crystallizes out of settled particles (1.75s) */
-              <motion.div
-                key="scene-welcome"
-                initial={{ opacity: 0, scale: isReducedMotion ? 1 : 0.97 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{
-                  duration: isReducedMotion ? 0.2 : 0.95,
-                  delay: isReducedMotion ? 0 : 1.75,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="flex w-full max-w-xl flex-col items-center"
-              >
                 <div
-                  className="relative flex w-full flex-col items-center will-change-transform"
+                  className="mt-4 max-w-sm font-cormorant text-lg italic leading-relaxed text-deep-purple/80 text-balance sm:text-xl will-change-transform"
                   style={{
+                    opacity: Math.max(0, 1 - awakeningDissolve * 1.15),
                     transform: isReducedMotion
                       ? 'none'
-                      : `rotate(${-welcomeDissolve * 11}deg) scale(${1 + welcomeDissolve * 0.08})`,
-                    opacity: 1 - welcomeDissolve,
+                      : `translate3d(0, ${(awakeningDissolve * 18).toFixed(1)}px, 0) scale(${(1 + awakeningDissolve * 0.06).toFixed(3)})`,
                     filter:
-                      !isReducedMotion && welcomeDissolve > 0.05
-                        ? `blur(${(welcomeDissolve * 3.5).toFixed(2)}px)`
+                      !isReducedMotion && awakeningDissolve > 0.05
+                        ? `blur(${(awakeningDissolve * 3.5).toFixed(2)}px)`
                         : 'none',
                   }}
                 >
-                  <p
-                    className="font-cormorant text-xs font-medium uppercase text-deep-purple/80 sm:text-base"
-                    style={{
-                      letterSpacing: isReducedMotion
-                        ? '0.28em'
-                        : `${(0.28 + welcomeDissolve * 0.32).toFixed(3)}em`,
-                    }}
-                  >
-                    Welcome to
+                  <CadenceWordsText
+                    text={currentScene.subtitle}
+                    delay={isReducedMotion ? 0 : 4.25}
+                    wordStagger={0.08}
+                    variant="lake-ripple"
+                    reducedMotion={isReducedMotion}
+                  />
+                </div>
+
+                <motion.div
+                  initial={isReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+                  animate={{
+                    scaleX: 1 - awakeningDissolve,
+                    opacity: Math.max(0, 1 - awakeningDissolve * 1.3),
+                  }}
+                  transition={{
+                    duration: isReducedMotion ? 0.15 : 0.8,
+                    delay: isReducedMotion ? 0 : 4.55,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="mt-7 h-px w-12 origin-center bg-royal-purple/30"
+                  aria-hidden="true"
+                />
+              </motion.div>
+            ) : isWelcome ? (
+              /* Scenes 02–04 — Types itself out from settled particles & scatters letter-by-letter on exit */
+              <motion.div
+                key="scene-welcome"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: isReducedMotion ? 0.2 : 0.35 }}
+                className="flex w-full max-w-xl flex-col items-center"
+              >
+                <div className="relative flex w-full flex-col items-center">
+                  <p className="font-cormorant text-xs font-medium tracking-[0.28em] uppercase text-deep-purple/80 sm:text-base">
+                    <TypewriterPearlText
+                      text="Welcome to"
+                      startDelaySec={isReducedMotion ? 0 : 1.55}
+                      charIntervalMs={62}
+                      scatterProgress={welcomeDissolve}
+                      reducedMotion={isReducedMotion}
+                      cursorColorClass="bg-royal-purple/70"
+                      spread={1.0}
+                    />
                   </p>
 
-                  <div className="relative mt-3 overflow-hidden px-1 py-1">
-                    <h1
-                      className="font-playfair text-3xl font-medium leading-[1.12] text-night-violet text-balance sm:text-5xl md:text-6xl"
-                      style={{
-                        letterSpacing: isReducedMotion
-                          ? '0.04em'
-                          : `${(0.04 + welcomeDissolve * 0.28).toFixed(3)}em`,
-                      }}
-                    >
-                      GIFTIE XO CLOSET
+                  <div className="relative mt-3 overflow-visible px-1 py-1">
+                    <h1 className="font-playfair text-3xl font-medium leading-[1.12] tracking-[0.04em] text-night-violet text-balance sm:text-5xl md:text-6xl">
+                      <TypewriterPearlText
+                        text="GIFTIE XO CLOSET"
+                        startDelaySec={isReducedMotion ? 0 : 2.35}
+                        charIntervalMs={68}
+                        scatterProgress={welcomeDissolve}
+                        reducedMotion={isReducedMotion}
+                        cursorColorClass="bg-royal-purple"
+                        spread={1.25}
+                      />
                     </h1>
 
-                    {/* Subtle pearl light-sweep shimmer synced to 2.45s after settled headline */}
+                    {/* Subtle pearl light-sweep shimmer right after typewriter finishes */}
                     {!isReducedMotion && welcomeDissolve === 0 && (
                       <motion.span
                         aria-hidden="true"
                         initial={{ x: '-120%', opacity: 0 }}
-                        animate={{ x: '220%', opacity: [0, 0.55, 0] }}
+                        animate={{ x: '220%', opacity: [0, 0.6, 0] }}
                         transition={{
-                          delay: 2.45,
+                          delay: 3.55,
                           duration: 1.25,
                           ease: 'easeInOut',
                         }}
                         className="pointer-events-none absolute inset-y-0 left-0 w-1/3 -skew-x-12"
                         style={{
                           background:
-                            'linear-gradient(90deg, rgba(253,251,255,0) 0%, rgba(253,251,255,0.75) 50%, rgba(253,251,255,0) 100%)',
+                            'linear-gradient(90deg, rgba(253,251,255,0) 0%, rgba(253,251,255,0.8) 50%, rgba(253,251,255,0) 100%)',
                         }}
                       />
                     )}
                   </div>
 
-                  <div className="mt-6 h-px w-14 bg-royal-purple/35" aria-hidden="true" />
+                  <motion.div
+                    initial={isReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+                    animate={{
+                      scaleX: Math.max(0, 1 - welcomeDissolve),
+                      opacity: Math.max(0, 1 - welcomeDissolve * 1.4),
+                    }}
+                    transition={{
+                      duration: isReducedMotion ? 0.15 : 0.75,
+                      delay: isReducedMotion ? 0 : 3.45,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className="mt-6 h-px w-14 origin-center bg-royal-purple/35"
+                    aria-hidden="true"
+                  />
                 </div>
               </motion.div>
             ) : isClock ? (
-              /* Scene 05 — The Clock's Arrival (appears cleanly below clock after landing & ticking) */
+              /* Scene 05 — The Clock's Arrival (measured ticking word cadence below the antique clock) */
               <motion.div
                 key="scene-clock"
-                initial={{ opacity: 0, y: isReducedMotion ? 0 : 12 }}
-                animate={{ opacity: 1 - lowerBandDissolve, y: 0 }}
-                exit={{ opacity: 0, y: isReducedMotion ? 0 : -8 }}
-                transition={{
-                  duration: isReducedMotion ? 0.2 : 1.0,
-                  delay: isReducedMotion ? 0 : 1.75,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 - lowerBandDissolve }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: isReducedMotion ? 0.2 : 0.4 }}
                 className="flex max-w-lg flex-col items-center"
               >
                 <h1 className="font-cormorant text-2xl font-medium italic leading-snug text-night-violet text-balance sm:text-4xl">
-                  &ldquo;Some people watch time pass.&rdquo;
+                  <CadenceWordsText
+                    text="“Some people watch time pass.”"
+                    delay={isReducedMotion ? 0 : 1.75}
+                    wordStagger={0.34}
+                    variant="clock-tick"
+                    reducedMotion={isReducedMotion}
+                    highlightWords={['time', 'pass']}
+                    highlightClassName="text-royal-purple"
+                  />
                 </h1>
-                <div className="mt-4 h-px w-12 bg-royal-purple/30" aria-hidden="true" />
+                <motion.div
+                  initial={isReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+                  animate={{ scaleX: 1, opacity: 1 - lowerBandDissolve }}
+                  transition={{
+                    duration: isReducedMotion ? 0.15 : 0.75,
+                    delay: isReducedMotion ? 0 : 3.25,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="mt-4 h-px w-12 origin-center bg-royal-purple/30"
+                  aria-hidden="true"
+                />
               </motion.div>
             ) : isPurpleDust ? (
-              /* Scenes 06–07 — Synchronized cloud emergence quote -> Second Invitation */
+              /* Scenes 06–07 — Philosophical quote glides in unhurriedly and STAYS visible on screen */
               <motion.div
                 key="scene-purple-dust"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 - lowerBandDissolve }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: isReducedMotion ? 0.2 : 0.45 }}
-                className="relative flex min-h-24 w-full max-w-xl flex-col items-center justify-end"
+                className="flex w-full max-w-xl flex-col items-center"
               >
-                {isReducedMotion ? (
-                  <div className="flex flex-col items-center gap-2">
-                    <h1 className="font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-3xl">
-                      &ldquo;But some people keep moving, regardless of what time says.&rdquo;
-                    </h1>
-                    <p className="font-playfair text-xs tracking-[0.22em] uppercase text-soft-violet sm:text-sm">
-                      Swipe left again to reveal her world.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    {/* Beat A (Scene 06): Progressive quote synchronized to clock piercing the dust */}
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: [0, 1, 1, 0], y: [10, 0, 0, -10] }}
-                      transition={{
-                        delay: 1.05,
-                        duration: 3.95,
-                        times: [0, 0.2, 0.82, 1],
-                        ease: 'easeInOut',
-                      }}
-                      className="flex flex-col items-center"
-                    >
-                      <h1 className="font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
-                        <span>&ldquo;But some people keep moving, </span>
-                        <motion.span
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          transition={{ delay: 2.25, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-                          className="text-lavender-mist"
-                        >
-                          regardless of what time says.&rdquo;
-                        </motion.span>
-                      </h1>
-                    </motion.div>
+                <h1 className="font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
+                  <CadenceWordsText
+                    text="“But some people keep moving,"
+                    delay={isReducedMotion ? 0 : 1.15}
+                    wordStagger={0.24}
+                    variant="momentum-glide"
+                    reducedMotion={isReducedMotion}
+                    highlightWords={['moving']}
+                    highlightClassName="text-lavender-mist"
+                  />{' '}
+                  <CadenceWordsText
+                    text="regardless of what time says.”"
+                    delay={isReducedMotion ? 0 : 3.0}
+                    wordStagger={0.26}
+                    variant="momentum-glide"
+                    reducedMotion={isReducedMotion}
+                    className="text-lavender-mist"
+                    highlightWords={['time', 'says']}
+                    highlightClassName="text-pearl-white"
+                  />
+                </h1>
 
-                    {/* Beat B (Scene 07): Second Invitation revealed as hands spin & energy trail blooms */}
-                    <motion.div
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        delay: 5.15,
-                        duration: 0.95,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
-                      className="absolute inset-x-0 bottom-0 flex flex-col items-center"
-                    >
-                      <p className="font-cormorant text-xs font-medium tracking-[0.28em] uppercase text-soft-violet sm:text-sm">
-                        Swipe left again
-                      </p>
-                      <p className="mt-2 font-playfair text-2xl font-medium tracking-[0.06em] text-pearl-white text-balance sm:text-4xl">
-                        TO REVEAL HER WORLD.
-                      </p>
-                      <div className="mt-3.5 h-px w-12 bg-soft-violet/35" aria-hidden="true" />
-                    </motion.div>
-                  </>
-                )}
+                <motion.div
+                  initial={isReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+                  animate={{ scaleX: 1, opacity: 1 - lowerBandDissolve }}
+                  transition={{
+                    duration: isReducedMotion ? 0.15 : 0.85,
+                    delay: isReducedMotion ? 0 : 4.75,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="mt-4 h-px w-14 origin-center bg-soft-violet/40"
+                  aria-hidden="true"
+                />
               </motion.div>
             ) : isForest ? (
-              /* Scene 08 — The Purple Forest (arrives strictly after particle curtain parts & butterflies emerge) */
+              /* Scene 08 — The Purple Forest (breeze-lifted poetic words after dust curtain parts) */
               <motion.div
                 key="scene-forest"
-                initial={{ opacity: 0, y: isReducedMotion ? 0 : 12 }}
-                animate={{ opacity: 1 - lowerBandDissolve, y: 0 }}
-                exit={{ opacity: 0, y: isReducedMotion ? 0 : -8 }}
-                transition={{
-                  duration: isReducedMotion ? 0.2 : 1.0,
-                  delay: isReducedMotion ? 0 : 2.3,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 - lowerBandDissolve }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: isReducedMotion ? 0.2 : 0.45 }}
                 className="flex max-w-lg flex-col items-center"
               >
-                <p className="font-cormorant text-xs font-medium tracking-[0.28em] uppercase text-soft-violet/90 sm:text-sm">
+                <motion.p
+                  initial={
+                    isReducedMotion ? false : { opacity: 0, letterSpacing: '0.38em', y: 6 }
+                  }
+                  animate={{ opacity: 1, letterSpacing: '0.28em', y: 0 }}
+                  transition={{
+                    duration: isReducedMotion ? 0.15 : 0.85,
+                    delay: isReducedMotion ? 0 : 2.2,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="font-cormorant text-xs font-medium uppercase text-soft-violet/90 sm:text-sm"
+                >
                   {currentScene.actLabel}
-                </p>
+                </motion.p>
                 <h1 className="mt-2.5 font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
-                  {currentScene.subtitle}
+                  <CadenceWordsText
+                    text={currentScene.subtitle}
+                    delay={isReducedMotion ? 0 : 2.5}
+                    wordStagger={0.16}
+                    variant="forest-breeze"
+                    reducedMotion={isReducedMotion}
+                    highlightWords={['violet', 'awakens']}
+                    highlightClassName="text-lavender-mist"
+                  />
                 </h1>
-                <div className="mt-4 h-px w-12 bg-soft-violet/35" aria-hidden="true" />
+                <motion.div
+                  initial={isReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+                  animate={{ scaleX: 1, opacity: 1 - lowerBandDissolve }}
+                  transition={{
+                    duration: isReducedMotion ? 0.15 : 0.75,
+                    delay: isReducedMotion ? 0 : 3.35,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="mt-4 h-px w-12 origin-center bg-soft-violet/35"
+                  aria-hidden="true"
+                />
               </motion.div>
             ) : isLake ? (
-              /* Scene 09 — The Lake Awakening (arrives strictly after hero butterfly close-up & water skim) */
+              /* Scene 09 — The Lake Awakening (center-outward ripple reveal after hero butterfly skim) */
               <motion.div
                 key="scene-lake"
-                initial={{ opacity: 0, y: isReducedMotion ? 0 : 12 }}
-                animate={{ opacity: 1 - lowerBandDissolve, y: 0 }}
-                exit={{ opacity: 0, y: isReducedMotion ? 0 : -8 }}
-                transition={{
-                  duration: isReducedMotion ? 0.2 : 1.0,
-                  delay: isReducedMotion ? 0 : 4.5,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 - lowerBandDissolve }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: isReducedMotion ? 0.2 : 0.45 }}
                 className="flex max-w-lg flex-col items-center"
               >
-                <p className="font-cormorant text-xs font-medium tracking-[0.28em] uppercase text-soft-violet/90 sm:text-sm">
+                <motion.p
+                  initial={
+                    isReducedMotion ? false : { opacity: 0, letterSpacing: '0.38em', y: 6 }
+                  }
+                  animate={{ opacity: 1, letterSpacing: '0.28em', y: 0 }}
+                  transition={{
+                    duration: isReducedMotion ? 0.15 : 0.85,
+                    delay: isReducedMotion ? 0 : 4.35,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="font-cormorant text-xs font-medium uppercase text-soft-violet/90 sm:text-sm"
+                >
                   {currentScene.title}
-                </p>
+                </motion.p>
                 <h1 className="mt-2.5 font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
-                  {currentScene.subtitle}
+                  <CadenceWordsText
+                    text={currentScene.subtitle}
+                    delay={isReducedMotion ? 0 : 4.6}
+                    wordStagger={0.16}
+                    variant="lake-ripple"
+                    reducedMotion={isReducedMotion}
+                    highlightWords={['purple', 'water']}
+                    highlightClassName="text-lavender-mist"
+                  />
                 </h1>
-                <div className="mt-4 h-px w-12 bg-soft-violet/35" aria-hidden="true" />
+                <motion.div
+                  initial={isReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+                  animate={{ scaleX: 1, opacity: 1 - lowerBandDissolve }}
+                  transition={{
+                    duration: isReducedMotion ? 0.15 : 0.75,
+                    delay: isReducedMotion ? 0 : 5.2,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="mt-4 h-px w-12 origin-center bg-soft-violet/35"
+                  aria-hidden="true"
+                />
               </motion.div>
             ) : (
               /* Structural foundation presentation for Phases 05–06 scenes */
@@ -469,10 +564,12 @@ export function SceneOverlay() {
         {/* Bottom gesture invitation & accessible progression controls */}
         <motion.footer
           initial={isAwakening && !isReducedMotion ? { opacity: 0 } : false}
-          animate={{ opacity: 1 - Math.max(welcomeDissolve, lowerBandDissolve) * 0.85 }}
+          animate={{
+            opacity: 1 - Math.max(awakeningDissolve, welcomeDissolve, lowerBandDissolve) * 0.85,
+          }}
           transition={{
             duration: isReducedMotion ? 0.15 : 0.85,
-            delay: isAwakening && !isReducedMotion ? 3.85 : 0,
+            delay: isAwakening && !isReducedMotion ? 4.4 : 0,
           }}
           className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 pb-1"
         >
