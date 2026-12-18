@@ -19,6 +19,7 @@ export class PerformanceManager {
   private capabilities: DeviceCapabilities | null = null;
   private currentProfile: QualityProfile = 'BALANCED';
   private frameTimes: number[] = [];
+  private consecutiveDegradedWindows = 0;
   private lastTimestamp = 0;
   private rafId: number | null = null;
   private isMonitoring = false;
@@ -218,10 +219,19 @@ export class PerformanceManager {
     const fps = Math.round(1000 / Math.max(avgFrameTime, 1));
     const isDegraded = fps < PERFORMANCE_THRESHOLDS.downgradeFpsThreshold;
 
-    if (isDegraded && this.currentProfile === 'HIGH') {
-      this.currentProfile = 'BALANCED';
-    } else if (isDegraded && this.currentProfile === 'BALANCED') {
-      this.currentProfile = 'LITE';
+    if (isDegraded) {
+      this.consecutiveDegradedWindows += 1;
+      // Require 2 consecutive degraded sample windows so one shader compile never drops quality prematurely.
+      if (this.consecutiveDegradedWindows >= 2) {
+        if (this.currentProfile === 'HIGH') {
+          this.currentProfile = 'BALANCED';
+        } else if (this.currentProfile === 'BALANCED') {
+          this.currentProfile = 'LITE';
+        }
+        this.consecutiveDegradedWindows = 0;
+      }
+    } else {
+      this.consecutiveDegradedWindows = 0;
     }
 
     const metrics: PerformanceMetrics = {

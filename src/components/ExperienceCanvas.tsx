@@ -286,6 +286,7 @@ function SceneStage({
 
 export function ExperienceCanvas() {
   const currentSceneId = useExperienceStore((state) => state.currentSceneId);
+  const status = useExperienceStore((state) => state.status);
   const dragProgress = useExperienceStore((state) => state.dragProgress);
   const transitionProgress = useExperienceStore((state) => state.transitionProgress);
   const performanceProfile = useExperienceStore((state) => state.performanceProfile);
@@ -293,6 +294,7 @@ export function ExperienceCanvas() {
   const isReducedMotion = useExperienceStore((state) => state.isReducedMotion);
   const isWebGLContextLost = useExperienceStore((state) => state.isWebGLContextLost);
   const setWebGLContextLost = useExperienceStore((state) => state.setWebGLContextLost);
+  const isPaused = status === 'PAUSED';
 
   const activeDefinition = useMemo(() => getSceneById(currentSceneId), [currentSceneId]);
   const qualitySettings = QUALITY_PROFILES[performanceProfile];
@@ -330,6 +332,7 @@ export function ExperienceCanvas() {
         reducedMotion={isReducedMotion}
       >
         <Canvas
+          frameloop={isPaused ? 'never' : 'always'}
           dpr={[1, qualitySettings.maxDpr]}
           shadows={qualitySettings.shadows && !isSoftwareWebGL}
           camera={{

@@ -31,6 +31,7 @@ export class ExperienceController {
   private initToken = 0;
   private transitionToken = 0;
   private abortPendingTransition: (() => void) | null = null;
+  private cancelIdlePreload: (() => void) | null = null;
   private unsubscribeInteraction: (() => void) | null = null;
   private unsubscribePerformance: (() => void) | null = null;
 
@@ -180,6 +181,7 @@ export class ExperienceController {
     const direction = toDef.index >= fromDef.index ? 'forward' : 'backward';
 
     killActiveTransitionTimelines();
+    this.clearScheduledPreload();
 
     store.setHasStarted(true);
     store.setTransitionLocked(true);
@@ -322,6 +324,48 @@ export class ExperienceController {
     if (definition.requiresInteraction) {
       this.interactionManager.startIdleTimer(definition.idleDelayMs);
     }
+
+    // Progressively warm up the next scene's optional assets during browser idle time
+    // without ever blocking boot or the active scene's entrance animation.
+    if (definition.nextSceneId) {
+      this.scheduleNextScenePreload(definition.nextSceneId);
+    }
+  }
+
+  private clearScheduledPreload(): void {
+    this.cancelIdlePreload?.();
+    this.cancelIdlePreload = null;
+  }
+
+  private scheduleNextScenePreload(nextSceneId: SceneId): void {
+    this.clearScheduledPreload();
+    if (typeof window === 'undefined') return;
+
+    const scheduledToken = this.transitionToken;
+    const runPreload = () => {
+      if (scheduledToken !== this.transitionToken || !this.isInitialized) return;
+      void this.assetManager.preloadSceneAssets(nextSceneId).catch(() => {
+        // Optional look-ahead preload failures are non-fatal; transition will handle required assets.
+      });
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    const delayTimer = window.setTimeout(() => {
+      if (typeof win.requestIdleCallback === 'function') {
+        const idleId = win.requestIdleCallback(runPreload, { timeout: 2500 });
+        this.cancelIdlePreload = () => win.cancelIdleCallback?.(idleId);
+      } else {
+        runPreload();
+      }
+    }, 900);
+
+    this.cancelIdlePreload = () => {
+      window.clearTimeout(delayTimer);
+    };
   }
 
   private handleInteractionEvent(event: InteractionEvent): void {
@@ -407,6 +451,7 @@ export class ExperienceController {
     if (store.status === 'PLAYING' || store.status === 'WAITING_FOR_INTERACTION') {
       pauseAllTimelines();
       audioEngine.pauseAllTracks();
+      this.performanceManager.stopMonitoring();
       this.interactionManager.clearIdleTimer();
       store.setStatus('PAUSED');
     }
@@ -416,6 +461,7 @@ export class ExperienceController {
     const store = useExperienceStore.getState();
     if (store.status === 'PAUSED') {
       resumeAllTimelines();
+      this.performanceManager.startMonitoring();
       audioEngine.syncSceneAudio(store.currentSceneId);
       this.enterInteractiveState(store.currentSceneId);
     }
@@ -468,6 +514,7 @@ export class ExperienceController {
     this.transitionToken += 1;
     this.abortPendingTransition?.();
     this.abortPendingTransition = null;
+    this.clearScheduledPreload();
     clearAllTimelines();
     this.unsubscribeInteraction?.();
     this.unsubscribeInteraction = null;

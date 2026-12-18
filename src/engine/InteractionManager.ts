@@ -93,12 +93,14 @@ export class InteractionManager {
     const onPointerMove = (event: PointerEvent) => this.handlePointerMove(event);
     const onPointerUp = (event: PointerEvent) => this.handlePointerUp(event);
     const onPointerCancel = (event: PointerEvent) => this.handlePointerCancel(event);
+    const onWindowBlur = () => this.cancelActiveDrag();
     const onKeyDown = (event: KeyboardEvent) => this.handleKeyDown(event);
 
     element.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('blur', onWindowBlur);
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
@@ -106,6 +108,7 @@ export class InteractionManager {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
+      window.removeEventListener('blur', onWindowBlur);
       window.removeEventListener('keydown', onKeyDown);
       this.clearIdleTimer();
       this.resetGesture();
@@ -114,6 +117,7 @@ export class InteractionManager {
 
   private handlePointerDown(event: PointerEvent): void {
     if (this.isLocked || this.activePointerId !== null) return;
+    if (event.isPrimary === false) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
     const target = event.target as HTMLElement | null;
@@ -216,9 +220,11 @@ export class InteractionManager {
     this.gesture.isDragging = false;
 
     const projectedDelta = computeGestureMomentum(finalGesture.deltaX, finalGesture.velocityX);
+    const absDeltaX = Math.abs(finalGesture.deltaX);
     const passedDistance = Math.abs(projectedDelta) >= this.config.distanceThresholdPx;
     const passedProgress = Math.abs(finalGesture.progress) >= this.config.progressThreshold;
-    const passedVelocity = Math.abs(finalGesture.velocityX) >= this.config.velocityThresholdPxPerMs;
+    const passedVelocity =
+      absDeltaX >= 22 && Math.abs(finalGesture.velocityX) >= this.config.velocityThresholdPxPerMs;
 
     const committed =
       !this.isLocked &&
@@ -244,7 +250,11 @@ export class InteractionManager {
 
   private handlePointerCancel(event: PointerEvent): void {
     if (this.activePointerId !== event.pointerId) return;
+    this.cancelActiveDrag();
+  }
 
+  private cancelActiveDrag(): void {
+    if (!this.gesture.isDragging && this.activePointerId === null) return;
     const cancelled = this.getGestureState();
     this.resetGesture();
     this.emit({

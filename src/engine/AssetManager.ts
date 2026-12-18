@@ -155,7 +155,9 @@ export class AssetManager {
 
     try {
       const response = await fetch(definition.url, { method: 'HEAD' });
-      if (!response.ok) {
+      const contentType = response.headers?.get('content-type') ?? '';
+      const isHtmlFallback = contentType.toLowerCase().includes('text/html');
+      if (!response.ok || isHtmlFallback) {
         const missingRecord: LoadedAssetRecord = {
           definition,
           status: definition.optional ? 'MISSING' : 'ERROR',
