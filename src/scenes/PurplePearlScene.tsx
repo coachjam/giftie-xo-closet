@@ -125,7 +125,8 @@ export function PurplePearlScene(props: SceneComponentProps) {
 
   const geoCtrlRef = useRef<GeometricParticleControlState>({
     morphCircle: 1,
-    morphDiamond: 1,
+    morphTriangle: 1,
+    morphHeart: 1,
     morphPearl: 1,
     ascend: 0,
     opacity: 0.82,
@@ -333,7 +334,8 @@ export function PurplePearlScene(props: SceneComponentProps) {
     // Orbiting Purple Pearl constellation rises gently alongside the portraits on Scene 13 exit
     const geo = geoCtrlRef.current;
     geo.morphCircle = 1;
-    geo.morphDiamond = 1;
+    geo.morphTriangle = 1;
+    geo.morphHeart = 1;
     geo.morphPearl = 1;
     geo.ascend = ascend;
     geo.spin = 0.24 + ascend * 0.55;

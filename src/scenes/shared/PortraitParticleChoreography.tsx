@@ -7,11 +7,13 @@ import { COLOR_PALETTE } from '@/src/config/experience';
 import type { QualityProfile } from '@/src/types/experience';
 
 export interface GeometricParticleControlState {
-  /** Blend (0..1) from organic swirl into the circular sacred ring formation. */
+  /** Blend (0..1) from organic swirl into the circular halo formation. */
   morphCircle: number;
-  /** Blend (0..1) from circular ring into the 3D diamond formation. */
-  morphDiamond: number;
-  /** Blend (0..1) from diamond into the unified 3D Purple Pearl orbital constellation. */
+  /** Blend (0..1) from circular halo into the sacred 3D triangle formation. */
+  morphTriangle: number;
+  /** Blend (0..1) from triangle into the glowing 3D heart formation. */
+  morphHeart: number;
+  /** Blend (0..1) from heart into the unified 3D Purple Pearl orbital constellation. */
   morphPearl: number;
   /** Outward scatter / upward ascension energy (0..1). */
   ascend: number;
@@ -19,7 +21,7 @@ export interface GeometricParticleControlState {
   opacity: number;
   /** Rotation speed / orbital spin multiplier. */
   spin: number;
-  /** Central convergence pulse (0..1). */
+  /** Central convergence / heartbeat pulse (0..1). */
   pulse: number;
 }
 
@@ -41,14 +43,16 @@ function seededRandom(seed: number): () => number {
 
 const GEOMETRY_VERTEX_SHADER = /* glsl */ `
   attribute vec3 aCirclePos;
-  attribute vec3 aDiamondPos;
+  attribute vec3 aTrianglePos;
+  attribute vec3 aHeartPos;
   attribute vec3 aPearlPos;
   attribute float aScale;
   attribute float aSeed;
 
   uniform float uTime;
   uniform float uMorphCircle;
-  uniform float uMorphDiamond;
+  uniform float uMorphTriangle;
+  uniform float uMorphHeart;
   uniform float uMorphPearl;
   uniform float uAscend;
   uniform float uSpin;
@@ -69,23 +73,24 @@ const GEOMETRY_VERTEX_SHADER = /* glsl */ `
     float motion = mix(1.0, 0.1, uReducedMotion);
     float t = uTime * motion;
 
-    // Morph progressively: organic cloud -> circle -> 3D diamond -> 3D Purple Pearl constellation
+    // Morph progressively: organic swirl -> Circle -> Triangle -> Heart -> Purple Pearl
     vec3 pos = mix(position, aCirclePos, smoothstep(0.0, 1.0, uMorphCircle));
-    pos = mix(pos, aDiamondPos, smoothstep(0.0, 1.0, uMorphDiamond));
+    pos = mix(pos, aTrianglePos, smoothstep(0.0, 1.0, uMorphTriangle));
+    pos = mix(pos, aHeartPos, smoothstep(0.0, 1.0, uMorphHeart));
     pos = mix(pos, aPearlPos, smoothstep(0.0, 1.0, uMorphPearl));
 
-    // Gentle 3D orbital spin across geometric formations
-    float rotY = t * (0.18 + uSpin * 0.42);
-    float rotZ = sin(t * 0.25 + aSeed * 3.14) * 0.12 * uMorphDiamond;
+    // Gentle orbital spin (steadies slightly on the Heart so the silhouette reads clearly!)
+    float heartCalm = 1.0 - smoothstep(0.2, 0.9, uMorphHeart) * (1.0 - smoothstep(0.1, 0.9, uMorphPearl)) * 0.72;
+    float rotY = t * (0.16 + uSpin * 0.36) * heartCalm;
     pos.xz = rot2d(rotY) * pos.xz;
-    pos.xy = rot2d(rotZ) * pos.xy;
 
-    // Breathing radial pulse during Purple Pearl convergence
-    pos *= 1.0 + sin(t * 1.4 + aSeed * 6.2831) * 0.035 * motion + uPulse * 0.16;
+    // Gentle heartbeat pulse when Heart is active + soft breathing pulse otherwise
+    float heartbeat = sin(t * 2.8) * 0.048 * uMorphHeart * (1.0 - uMorphPearl);
+    pos *= 1.0 + (sin(t * 1.4 + aSeed * 6.2831) * 0.03 + heartbeat) * motion + uPulse * 0.14;
 
     // Subtle organic sparkle float
-    pos.y += sin(t * 1.1 + aSeed * 15.0) * 0.08 * motion;
-    pos.x += cos(t * 0.85 + aSeed * 19.0) * 0.06 * motion;
+    pos.y += sin(t * 1.1 + aSeed * 15.0) * 0.065 * motion;
+    pos.x += cos(t * 0.85 + aSeed * 19.0) * 0.05 * motion;
 
     // Scene 13 upward fluid ascension against gravity
     float asc = smoothstep(0.0, 1.0, uAscend);
@@ -100,7 +105,7 @@ const GEOMETRY_VERTEX_SHADER = /* glsl */ `
     gl_PointSize = clamp(aScale * uPixelRatio * sizeAtten * twinkle, 1.4, 14.0 * uPixelRatio);
 
     vColorMix = aSeed;
-    vAlpha = (0.55 + 0.45 * twinkle) * (1.0 - smoothstep(0.65, 1.0, asc));
+    vAlpha = (0.58 + 0.42 * twinkle) * (1.0 - smoothstep(0.65, 1.0, asc));
   }
 `;
 
@@ -124,7 +129,7 @@ const GEOMETRY_FRAGMENT_SHADER = /* glsl */ `
     vec3 color = mix(uPrimaryColor, uSecondaryColor, vColorMix);
     color = mix(color, uPearlColor, core * 0.65);
 
-    float alpha = (halo * 0.72 + core * 0.28) * vAlpha * uOpacity;
+    float alpha = (halo * 0.74 + core * 0.26) * vAlpha * uOpacity;
     if (alpha < 0.008) discard;
 
     gl_FragColor = vec4(color, alpha);
@@ -147,7 +152,8 @@ function updateGeometryParticleRig(
   const { uniforms } = rig.material;
   uniforms.uTime.value = elapsed;
   uniforms.uMorphCircle.value = ctrl.morphCircle;
-  uniforms.uMorphDiamond.value = ctrl.morphDiamond;
+  uniforms.uMorphTriangle.value = ctrl.morphTriangle;
+  uniforms.uMorphHeart.value = ctrl.morphHeart;
   uniforms.uMorphPearl.value = ctrl.morphPearl;
   uniforms.uAscend.value = ctrl.ascend;
   uniforms.uSpin.value = ctrl.spin;
@@ -161,11 +167,12 @@ function updateGeometryParticleRig(
 /**
  * Single-draw-call GPU geometric particle choreography for Scenes 10–13.
  *
- * Smoothly morphs fine fairy-dust violet particles through:
- * 1. Organic swirling lakeside aura
- * 2. Luminous circular ring formation
- * 3. Rotating 3D octahedral diamond geometry
- * 4. Unified 3D Purple Pearl orbital halo (with upward fluid ascension support)
+ * Smoothly morphs fine violet fairy-dust particles through:
+ * 1. Organic lakeside aura
+ * 2. Luminous Circle halo
+ * 3. Crisp 3D Triangle sacred prism
+ * 4. Glowing parametric Heart shape
+ * 5. Unified 3D Purple Pearl orbital constellation (with Scene 13 upward ascension)
  */
 export function PortraitParticleChoreography({
   controlRef,
@@ -183,39 +190,35 @@ export function PortraitParticleChoreography({
     if (!host) return;
 
     const count =
-      qualityProfile === 'HIGH' ? 1450 : qualityProfile === 'BALANCED' ? 950 : 520;
+      qualityProfile === 'HIGH' ? 1550 : qualityProfile === 'BALANCED' ? 1050 : 560;
     const rand = seededRandom(111213);
     const radiusScale = compact ? 0.72 : 1.0;
 
     const basePos = new Float32Array(count * 3);
     const circlePos = new Float32Array(count * 3);
-    const diamondPos = new Float32Array(count * 3);
+    const trianglePos = new Float32Array(count * 3);
+    const heartPos = new Float32Array(count * 3);
     const pearlPos = new Float32Array(count * 3);
     const scales = new Float32Array(count);
     const seeds = new Float32Array(count);
 
-    // 12 edges of an octahedron (3D diamond formation)
-    const octVerts: Array<[number, number, number]> = [
-      [0, 2.35, 0],
-      [0, -1.75, 0],
-      [2.55, 0.35, 0],
-      [-2.55, 0.35, 0],
-      [0, 0.35, 2.15],
-      [0, 0.35, -2.15],
+    // 3D layered sacred triangle vertices (front + back subtle depth prism)
+    const triVerts: Array<[number, number, number]> = [
+      [0, 2.55, 0], // Top apex
+      [-2.85, -1.15, 0.25], // Bottom-left
+      [2.85, -1.15, 0.25], // Bottom-right
+      [0, 0.45, -1.35], // Rear depth apex for 3D richness
     ];
-    const octEdges: Array<[number, number]> = [
-      [0, 2],
-      [0, 3],
-      [0, 4],
-      [0, 5],
+    const triEdges: Array<[number, number]> = [
+      [0, 1],
       [1, 2],
+      [2, 0],
+      [0, 1], // Double weight on primary equilateral face so the triangle reads unmistakably
+      [1, 2],
+      [2, 0],
+      [0, 3],
       [1, 3],
-      [1, 4],
-      [1, 5],
-      [2, 4],
-      [4, 3],
-      [3, 5],
-      [5, 2],
+      [2, 3],
     ];
 
     for (let i = 0; i < count; i += 1) {
@@ -225,36 +228,51 @@ export function PortraitParticleChoreography({
 
       // 0. Organic ambient lakeside swirl around portrait anchors
       const swirlAngle = u * Math.PI * 2;
-      const swirlR = (0.7 + Math.pow(v, 0.75) * 3.4) * radiusScale;
+      const swirlR = (0.8 + Math.pow(v, 0.75) * 3.4) * radiusScale;
       basePos[i3] = Math.cos(swirlAngle) * swirlR * 1.25;
-      basePos[i3 + 1] = (rand() - 0.35) * 2.8 + 0.45;
+      basePos[i3 + 1] = (rand() - 0.35) * 2.8 + 0.55;
       basePos[i3 + 2] = Math.sin(swirlAngle) * swirlR * 0.75 - 0.6;
 
-      // 1. Circular sacred ring formation (double concentric halo)
-      const ringBand = i % 3 === 0 ? 1.85 : 2.75;
-      const ringR = (ringBand + (rand() - 0.5) * 0.24) * radiusScale;
-      const ringAngle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.14;
+      // 1. Luminous Circle halo (double concentric ring)
+      const ringBand = i % 3 === 0 ? 1.95 : 2.85;
+      const ringR = (ringBand + (rand() - 0.5) * 0.22) * radiusScale;
+      const ringAngle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.1;
       circlePos[i3] = Math.cos(ringAngle) * ringR;
-      circlePos[i3 + 1] = Math.sin(ringAngle) * ringR * 0.86 + 0.55;
-      circlePos[i3 + 2] = (rand() - 0.5) * 0.55 - 0.35;
+      circlePos[i3 + 1] = Math.sin(ringAngle) * ringR * 0.9 + 0.65;
+      circlePos[i3 + 2] = (rand() - 0.5) * 0.45 - 0.35;
 
-      // 2. Crisp 3D octahedral diamond formation along edges + inner shimmer
-      const edge = octEdges[i % octEdges.length];
-      const a = octVerts[edge[0]];
-      const b = octVerts[edge[1]];
+      // 2. Crisp 3D Triangle formation
+      const edge = triEdges[i % triEdges.length];
+      const a = triVerts[edge[0]];
+      const b = triVerts[edge[1]];
       const tEdge = rand();
-      const jitter = (rand() - 0.5) * 0.12;
-      diamondPos[i3] = (a[0] + (b[0] - a[0]) * tEdge + jitter) * radiusScale;
-      diamondPos[i3 + 1] = (a[1] + (b[1] - a[1]) * tEdge + jitter) * radiusScale + 0.25;
-      diamondPos[i3 + 2] = (a[2] + (b[2] - a[2]) * tEdge + jitter) * radiusScale - 0.4;
+      const jitter = (rand() - 0.5) * 0.13;
+      trianglePos[i3] = (a[0] + (b[0] - a[0]) * tEdge + jitter) * radiusScale;
+      trianglePos[i3 + 1] = (a[1] + (b[1] - a[1]) * tEdge + jitter) * radiusScale + 0.28;
+      trianglePos[i3 + 2] = (a[2] + (b[2] - a[2]) * tEdge + jitter) * radiusScale - 0.35;
 
-      // 3. Unified 3D Purple Pearl orbital constellation framing the triptych
+      // 3. Radiant parametric Heart shape (outer glowing contour + delicate inner halo)
+      const ht = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.08;
+      const sinT = Math.sin(ht);
+      const hx = 16 * sinT * sinT * sinT;
+      const hy =
+        13 * Math.cos(ht) -
+        5 * Math.cos(2 * ht) -
+        2 * Math.cos(3 * ht) -
+        Math.cos(4 * ht);
+      const heartScale = (i % 5 === 0 ? 0.145 : 0.175) * radiusScale;
+      const heartJitter = (rand() - 0.5) * 0.14;
+      heartPos[i3] = hx * heartScale + heartJitter;
+      heartPos[i3 + 1] = hy * heartScale + 0.85 + heartJitter;
+      heartPos[i3 + 2] = (rand() - 0.5) * 0.55 - 0.35;
+
+      // 4. Unified 3D Purple Pearl orbital constellation framing the triptych
       const theta = rand() * Math.PI * 2;
       const phi = Math.acos(2 * rand() - 1);
       const isCoreBand = i % 4 === 0;
       const pearlR = (isCoreBand ? 1.45 + rand() * 0.45 : 2.35 + rand() * 1.15) * radiusScale;
       pearlPos[i3] = Math.sin(phi) * Math.cos(theta) * pearlR * 1.25;
-      pearlPos[i3 + 1] = Math.cos(phi) * pearlR * 0.72 + 0.72;
+      pearlPos[i3 + 1] = Math.cos(phi) * pearlR * 0.72 + 0.78;
       pearlPos[i3 + 2] = Math.sin(phi) * Math.sin(theta) * pearlR * 0.65 - 0.45;
 
       // Fine fairy-dust scale distribution
@@ -265,7 +283,8 @@ export function PortraitParticleChoreography({
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(basePos, 3));
     geometry.setAttribute('aCirclePos', new THREE.BufferAttribute(circlePos, 3));
-    geometry.setAttribute('aDiamondPos', new THREE.BufferAttribute(diamondPos, 3));
+    geometry.setAttribute('aTrianglePos', new THREE.BufferAttribute(trianglePos, 3));
+    geometry.setAttribute('aHeartPos', new THREE.BufferAttribute(heartPos, 3));
     geometry.setAttribute('aPearlPos', new THREE.BufferAttribute(pearlPos, 3));
     geometry.setAttribute('aScale', new THREE.BufferAttribute(scales, 1));
     geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
@@ -278,10 +297,11 @@ export function PortraitParticleChoreography({
       uniforms: {
         uTime: { value: 0 },
         uMorphCircle: { value: 0 },
-        uMorphDiamond: { value: 0 },
+        uMorphTriangle: { value: 0 },
+        uMorphHeart: { value: 0 },
         uMorphPearl: { value: 0 },
         uAscend: { value: 0 },
-        uSpin: { value: 0.4 },
+        uSpin: { value: 0.36 },
         uPulse: { value: 0 },
         uOpacity: { value: 0.85 },
         uPixelRatio: { value: Math.min(gl.getPixelRatio(), 2) },

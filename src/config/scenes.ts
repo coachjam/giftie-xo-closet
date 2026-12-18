@@ -326,7 +326,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     actLabel: 'Act IV · The Message',
     componentName: 'MonumentScene',
     title: "Don't watch the clock; do what it does. Keep going.",
-    subtitle: 'Foundation ready for the ancient wooden monument rising from the lake.',
+    subtitle: "Don't watch the clock; do what it does. Keep going.",
     blueprintReference: 'Scenes 14–15',
     implementationPhase: 'Phase 06',
     requiresInteraction: true,
@@ -360,7 +360,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
       'magical-chimes',
     ],
     audioTracks: ['piano-main', 'water-ambience', 'magical-chimes'],
-    idleDelayMs: 5200,
+    idleDelayMs: 7600,
     transitionDurationSec: 1.3,
   },
   {
@@ -406,8 +406,8 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
       'magical-chimes',
     ],
     audioTracks: ['piano-main', 'magical-chimes'],
-    idleDelayMs: 5400,
-    transitionDurationSec: 1.35,
+    idleDelayMs: 18000,
+    transitionDurationSec: 1.4,
   },
   {
     id: 'farewell',
