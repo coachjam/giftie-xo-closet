@@ -39,7 +39,11 @@ export function SceneOverlay() {
   const isWelcome = currentScene.id === 'welcome';
   const isClock = currentScene.id === 'clock';
   const isPurpleDust = currentScene.id === 'purple-dust';
+  const isForest = currentScene.id === 'forest';
+  const isLake = currentScene.id === 'lake';
   const isActTwo = isClock || isPurpleDust;
+  const isActThreeWorld = isForest || isLake;
+  const isLowerBandScene = isActTwo || isActThreeWorld;
   const isFarewell = currentScene.id === 'farewell' || status === 'COMPLETED';
   const isTransitioning = status === 'TRANSITIONING' && transitionProgress > 0;
 
@@ -52,9 +56,9 @@ export function SceneOverlay() {
       ? Math.min(Math.max(transitionProgress / 0.48, 0), 1)
       : 0;
 
-  // Scene 05/07 exit dissolve fade for Act II captions
-  const actTwoDissolve =
-    isActTwo && transitionProgress > 0
+  // Scene 05/07/08/09 exit dissolve fade for lower-band cinematic captions
+  const lowerBandDissolve =
+    isLowerBandScene && transitionProgress > 0
       ? Math.min(Math.max(transitionProgress / 0.44, 0), 1)
       : 0;
 
@@ -107,7 +111,11 @@ export function SceneOverlay() {
         ? 2.85
         : isPurpleDust
           ? 5.75
-          : 0;
+          : isForest
+            ? 3.3
+            : isLake
+              ? 5.2
+              : 0;
 
   return (
     <>
@@ -142,10 +150,10 @@ export function SceneOverlay() {
           </p>
         </motion.header>
 
-        {/* Center / lower-band editorial stage (leaves Act II 3D antique clock unobstructed) */}
+        {/* Center / lower-band editorial stage (leaves Act II clock & Act III world unobstructed) */}
         <main
           className={`mx-auto flex w-full max-w-2xl flex-1 flex-col items-center px-2 text-center ${
-            isActTwo ? 'justify-end pb-5 sm:pb-7' : 'justify-center'
+            isLowerBandScene ? 'justify-end pb-5 sm:pb-7' : 'justify-center'
           }`}
           style={{
             transform: `translate3d(${dragResponse.translateXPercent}%, 0, 0) scale(${dragResponse.scale})`,
@@ -274,7 +282,7 @@ export function SceneOverlay() {
               <motion.div
                 key="scene-clock"
                 initial={{ opacity: 0, y: isReducedMotion ? 0 : 12 }}
-                animate={{ opacity: 1 - actTwoDissolve, y: 0 }}
+                animate={{ opacity: 1 - lowerBandDissolve, y: 0 }}
                 exit={{ opacity: 0, y: isReducedMotion ? 0 : -8 }}
                 transition={{
                   duration: isReducedMotion ? 0.2 : 1.0,
@@ -293,7 +301,7 @@ export function SceneOverlay() {
               <motion.div
                 key="scene-purple-dust"
                 initial={{ opacity: 0 }}
-                animate={{ opacity: 1 - actTwoDissolve }}
+                animate={{ opacity: 1 - lowerBandDissolve }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: isReducedMotion ? 0.2 : 0.45 }}
                 className="relative flex min-h-24 w-full max-w-xl flex-col items-center justify-end"
@@ -356,8 +364,52 @@ export function SceneOverlay() {
                   </>
                 )}
               </motion.div>
+            ) : isForest ? (
+              /* Scene 08 — The Purple Forest (arrives strictly after particle curtain parts & butterflies emerge) */
+              <motion.div
+                key="scene-forest"
+                initial={{ opacity: 0, y: isReducedMotion ? 0 : 12 }}
+                animate={{ opacity: 1 - lowerBandDissolve, y: 0 }}
+                exit={{ opacity: 0, y: isReducedMotion ? 0 : -8 }}
+                transition={{
+                  duration: isReducedMotion ? 0.2 : 1.0,
+                  delay: isReducedMotion ? 0 : 2.3,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="flex max-w-lg flex-col items-center"
+              >
+                <p className="font-cormorant text-xs font-medium tracking-[0.28em] uppercase text-soft-violet/90 sm:text-sm">
+                  {currentScene.actLabel}
+                </p>
+                <h1 className="mt-2.5 font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
+                  {currentScene.subtitle}
+                </h1>
+                <div className="mt-4 h-px w-12 bg-soft-violet/35" aria-hidden="true" />
+              </motion.div>
+            ) : isLake ? (
+              /* Scene 09 — The Lake Awakening (arrives strictly after hero butterfly close-up & water skim) */
+              <motion.div
+                key="scene-lake"
+                initial={{ opacity: 0, y: isReducedMotion ? 0 : 12 }}
+                animate={{ opacity: 1 - lowerBandDissolve, y: 0 }}
+                exit={{ opacity: 0, y: isReducedMotion ? 0 : -8 }}
+                transition={{
+                  duration: isReducedMotion ? 0.2 : 1.0,
+                  delay: isReducedMotion ? 0 : 4.5,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="flex max-w-lg flex-col items-center"
+              >
+                <p className="font-cormorant text-xs font-medium tracking-[0.28em] uppercase text-soft-violet/90 sm:text-sm">
+                  {currentScene.title}
+                </p>
+                <h1 className="mt-2.5 font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
+                  {currentScene.subtitle}
+                </h1>
+                <div className="mt-4 h-px w-12 bg-soft-violet/35" aria-hidden="true" />
+              </motion.div>
             ) : (
-              /* Structural foundation presentation for Phases 04–06 scenes */
+              /* Structural foundation presentation for Phases 05–06 scenes */
               <motion.div
                 key={currentScene.id}
                 initial={{ opacity: 0, y: isReducedMotion ? 0 : 14 }}
@@ -417,7 +469,7 @@ export function SceneOverlay() {
         {/* Bottom gesture invitation & accessible progression controls */}
         <motion.footer
           initial={isAwakening && !isReducedMotion ? { opacity: 0 } : false}
-          animate={{ opacity: 1 - Math.max(welcomeDissolve, actTwoDissolve) * 0.85 }}
+          animate={{ opacity: 1 - Math.max(welcomeDissolve, lowerBandDissolve) * 0.85 }}
           transition={{
             duration: isReducedMotion ? 0.15 : 0.85,
             delay: isAwakening && !isReducedMotion ? 3.85 : 0,
