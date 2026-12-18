@@ -9,10 +9,40 @@ import type { SceneCameraPreset, SceneId } from '@/src/types/scene';
 const _targetPosition = new THREE.Vector3();
 const _targetLookAt = new THREE.Vector3();
 const _currentLookAt = new THREE.Vector3();
+const _scenePosOffset = new THREE.Vector3();
+const _sceneLookOffset = new THREE.Vector3();
+let _sceneFovOffset = 0;
+
+/**
+ * Applies a transient scene-specific cinematic camera offset (tracking shots,
+ * dolly pushes, controlled orbits) blended cleanly inside applyDampedCameraPreset.
+ */
+export function setSceneCameraOffset(
+  posX: number,
+  posY: number,
+  posZ: number,
+  lookX = 0,
+  lookY = 0,
+  lookZ = 0,
+  fovOffset = 0,
+): void {
+  _scenePosOffset.set(posX, posY, posZ);
+  _sceneLookOffset.set(lookX, lookY, lookZ);
+  _sceneFovOffset = fovOffset;
+}
+
+/**
+ * Resets any active scene camera offset when a scene unmounts or transitions.
+ */
+export function resetSceneCameraOffset(): void {
+  _scenePosOffset.set(0, 0, 0);
+  _sceneLookOffset.set(0, 0, 0);
+  _sceneFovOffset = 0;
+}
 
 /**
  * Smoothly damps a Three.js PerspectiveCamera toward a scene camera preset
- * with optional proportional drag parallax.
+ * with optional proportional drag parallax and scripted scene offsets.
  */
 export function applyDampedCameraPreset(
   camera: THREE.PerspectiveCamera,
@@ -23,16 +53,17 @@ export function applyDampedCameraPreset(
 ): void {
   const dragOffsetX = reducedMotion ? 0 : dragProgress * 0.85;
   const dragOffsetZ = reducedMotion ? 0 : Math.abs(dragProgress) * 0.35;
+  const motionFactor = reducedMotion ? 0 : 1;
 
   _targetPosition.set(
-    preset.position.x + dragOffsetX,
-    preset.position.y,
-    preset.position.z - dragOffsetZ,
+    preset.position.x + dragOffsetX + _scenePosOffset.x * motionFactor,
+    preset.position.y + _scenePosOffset.y * motionFactor,
+    preset.position.z - dragOffsetZ + _scenePosOffset.z * motionFactor,
   );
   _targetLookAt.set(
-    preset.target.x + dragOffsetX * 0.35,
-    preset.target.y,
-    preset.target.z,
+    preset.target.x + dragOffsetX * 0.35 + _sceneLookOffset.x * motionFactor,
+    preset.target.y + _sceneLookOffset.y * motionFactor,
+    preset.target.z + _sceneLookOffset.z * motionFactor,
   );
 
   const dampingLambda = reducedMotion ? 18 : 4.2;
@@ -40,10 +71,11 @@ export function applyDampedCameraPreset(
   dampVector3(_currentLookAt, _targetLookAt, dampingLambda, deltaSec);
   camera.lookAt(_currentLookAt);
 
-  if (Math.abs(camera.fov - preset.fov) > 0.05) {
+  const targetFov = preset.fov + _sceneFovOffset * motionFactor;
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov = THREE.MathUtils.damp(
       camera.fov,
-      preset.fov,
+      targetFov,
       dampingLambda,
       Math.min(deltaSec, 0.1),
     );

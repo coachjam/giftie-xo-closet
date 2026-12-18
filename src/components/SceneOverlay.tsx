@@ -37,6 +37,9 @@ export function SceneOverlay() {
   const isLight = currentScene.atmosphere.isLightTheme;
   const isAwakening = currentScene.id === 'awakening';
   const isWelcome = currentScene.id === 'welcome';
+  const isClock = currentScene.id === 'clock';
+  const isPurpleDust = currentScene.id === 'purple-dust';
+  const isActTwo = isClock || isPurpleDust;
   const isFarewell = currentScene.id === 'farewell' || status === 'COMPLETED';
   const isTransitioning = status === 'TRANSITIONING' && transitionProgress > 0;
 
@@ -47,6 +50,12 @@ export function SceneOverlay() {
   const welcomeDissolve =
     isWelcome && transitionProgress > 0
       ? Math.min(Math.max(transitionProgress / 0.48, 0), 1)
+      : 0;
+
+  // Scene 05/07 exit dissolve fade for Act II captions
+  const actTwoDissolve =
+    isActTwo && transitionProgress > 0
+      ? Math.min(Math.max(transitionProgress / 0.44, 0), 1)
       : 0;
 
   // Soft radial lavender-violet dust veil bridging across midpoint swaps (no backdrop-blur)
@@ -90,6 +99,16 @@ export function SceneOverlay() {
     return null;
   }
 
+  const promptDelay = isReducedMotion
+    ? 0
+    : isWelcome
+      ? 2.75
+      : isClock
+        ? 2.85
+        : isPurpleDust
+          ? 5.75
+          : 0;
+
   return (
     <>
       {/* Non-blocking purple dust atmospheric veil during transitions */}
@@ -123,9 +142,11 @@ export function SceneOverlay() {
           </p>
         </motion.header>
 
-        {/* Center editorial stage */}
+        {/* Center / lower-band editorial stage (leaves Act II 3D antique clock unobstructed) */}
         <main
-          className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-2 text-center"
+          className={`mx-auto flex w-full max-w-2xl flex-1 flex-col items-center px-2 text-center ${
+            isActTwo ? 'justify-end pb-5 sm:pb-7' : 'justify-center'
+          }`}
           style={{
             transform: `translate3d(${dragResponse.translateXPercent}%, 0, 0) scale(${dragResponse.scale})`,
             opacity: dragResponse.opacity,
@@ -248,8 +269,95 @@ export function SceneOverlay() {
                   <div className="mt-6 h-px w-14 bg-royal-purple/35" aria-hidden="true" />
                 </div>
               </motion.div>
+            ) : isClock ? (
+              /* Scene 05 — The Clock's Arrival (appears cleanly below clock after landing & ticking) */
+              <motion.div
+                key="scene-clock"
+                initial={{ opacity: 0, y: isReducedMotion ? 0 : 12 }}
+                animate={{ opacity: 1 - actTwoDissolve, y: 0 }}
+                exit={{ opacity: 0, y: isReducedMotion ? 0 : -8 }}
+                transition={{
+                  duration: isReducedMotion ? 0.2 : 1.0,
+                  delay: isReducedMotion ? 0 : 1.75,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="flex max-w-lg flex-col items-center"
+              >
+                <h1 className="font-cormorant text-2xl font-medium italic leading-snug text-night-violet text-balance sm:text-4xl">
+                  &ldquo;Some people watch time pass.&rdquo;
+                </h1>
+                <div className="mt-4 h-px w-12 bg-royal-purple/30" aria-hidden="true" />
+              </motion.div>
+            ) : isPurpleDust ? (
+              /* Scenes 06–07 — Synchronized cloud emergence quote -> Second Invitation */
+              <motion.div
+                key="scene-purple-dust"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 - actTwoDissolve }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: isReducedMotion ? 0.2 : 0.45 }}
+                className="relative flex min-h-24 w-full max-w-xl flex-col items-center justify-end"
+              >
+                {isReducedMotion ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <h1 className="font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-3xl">
+                      &ldquo;But some people keep moving, regardless of what time says.&rdquo;
+                    </h1>
+                    <p className="font-playfair text-xs tracking-[0.22em] uppercase text-soft-violet sm:text-sm">
+                      Swipe left again to reveal her world.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {/* Beat A (Scene 06): Progressive quote synchronized to clock piercing the dust */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: [0, 1, 1, 0], y: [10, 0, 0, -10] }}
+                      transition={{
+                        delay: 1.05,
+                        duration: 3.95,
+                        times: [0, 0.2, 0.82, 1],
+                        ease: 'easeInOut',
+                      }}
+                      className="flex flex-col items-center"
+                    >
+                      <h1 className="font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
+                        <span>&ldquo;But some people keep moving, </span>
+                        <motion.span
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          transition={{ delay: 2.25, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+                          className="text-lavender-mist"
+                        >
+                          regardless of what time says.&rdquo;
+                        </motion.span>
+                      </h1>
+                    </motion.div>
+
+                    {/* Beat B (Scene 07): Second Invitation revealed as hands spin & energy trail blooms */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        delay: 5.15,
+                        duration: 0.95,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                      className="absolute inset-x-0 bottom-0 flex flex-col items-center"
+                    >
+                      <p className="font-cormorant text-xs font-medium tracking-[0.28em] uppercase text-soft-violet sm:text-sm">
+                        Swipe left again
+                      </p>
+                      <p className="mt-2 font-playfair text-2xl font-medium tracking-[0.06em] text-pearl-white text-balance sm:text-4xl">
+                        TO REVEAL HER WORLD.
+                      </p>
+                      <div className="mt-3.5 h-px w-12 bg-soft-violet/35" aria-hidden="true" />
+                    </motion.div>
+                  </>
+                )}
+              </motion.div>
             ) : (
-              /* Structural foundation presentation for Phases 03–06 scenes */
+              /* Structural foundation presentation for Phases 04–06 scenes */
               <motion.div
                 key={currentScene.id}
                 initial={{ opacity: 0, y: isReducedMotion ? 0 : 14 }}
@@ -309,7 +417,7 @@ export function SceneOverlay() {
         {/* Bottom gesture invitation & accessible progression controls */}
         <motion.footer
           initial={isAwakening && !isReducedMotion ? { opacity: 0 } : false}
-          animate={{ opacity: 1 - welcomeDissolve * 0.85 }}
+          animate={{ opacity: 1 - Math.max(welcomeDissolve, actTwoDissolve) * 0.85 }}
           transition={{
             duration: isReducedMotion ? 0.15 : 0.85,
             delay: isAwakening && !isReducedMotion ? 3.85 : 0,
@@ -335,7 +443,7 @@ export function SceneOverlay() {
                     }
                   : {
                       duration: isReducedMotion ? 0.18 : 0.75,
-                      delay: isWelcome && !isReducedMotion ? 2.75 : 0,
+                      delay: promptDelay,
                       ease: [0.16, 1, 0.3, 1],
                     }
               }
@@ -352,7 +460,9 @@ export function SceneOverlay() {
                 }}
                 className="inline-flex items-center"
               >
-                <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-royal-purple" />
+                <ArrowLeft
+                  className={`h-3.5 w-3.5 shrink-0 ${isLight ? 'text-royal-purple' : 'text-soft-violet'}`}
+                />
               </motion.span>
               <span>{currentScene.interactionPrompt}</span>
             </motion.div>

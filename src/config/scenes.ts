@@ -151,8 +151,8 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     },
     assetIds: ['model-antique-clock', 'piano-main', 'clock-ticking'],
     audioTracks: ['piano-main', 'clock-ticking'],
-    idleDelayMs: 4200,
-    transitionDurationSec: 1.2,
+    idleDelayMs: 7600,
+    transitionDurationSec: 1.35,
   },
   {
     id: 'forest',

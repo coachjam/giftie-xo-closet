@@ -377,6 +377,235 @@ export function disposeOpeningParticleField(
   resources.material.dispose();
 }
 
+export interface AtmosphericDustFieldOptions {
+  requestedCount: number;
+  profile: QualityProfile;
+  reducedMotion: boolean;
+  mode: 'clock-drift' | 'purple-dust-tunnel';
+  primaryColorHex?: string;
+  secondaryColorHex?: string;
+  blending?: THREE.Blending;
+}
+
+export interface AtmosphericDustFieldResources {
+  geometry: THREE.BufferGeometry;
+  material: THREE.ShaderMaterial;
+  count: number;
+}
+
+const ATMOSPHERIC_DUST_VERTEX_SHADER = /* glsl */ `
+  uniform float uTime;
+  uniform float uSpeed;
+  uniform float uShockwave;
+  uniform float uSwirl;
+  uniform float uDissolve;
+  uniform float uDrag;
+  uniform float uPixelRatio;
+  uniform float uReducedMotion;
+  uniform float uMode;
+
+  attribute float aScale;
+  attribute float aSeed;
+  attribute float aDepth;
+  attribute vec3 aScatter;
+
+  varying float vAlpha;
+  varying float vColorMix;
+
+  mat2 rot2d(float angle) {
+    float s = sin(angle);
+    float c = cos(angle);
+    return mat2(c, -s, s, c);
+  }
+
+  void main() {
+    float motion = mix(1.0, 0.12, uReducedMotion);
+    vec3 pos = position;
+
+    if (uMode < 0.5) {
+      // Scene 05: Serene floating lavender dust with radial clock-landing shockwave
+      pos.x += sin(uTime * (0.35 + aDepth * 0.45) * motion + aSeed * 19.0) * 0.24;
+      pos.y += cos(uTime * (0.28 + aDepth * 0.35) * motion + aSeed * 13.0) * 0.2;
+
+      float distFromImpact = length(pos.xz);
+      float ringRadius = uShockwave * 7.5;
+      float wavePush = exp(-pow((distFromImpact - ringRadius) / 0.85, 2.0))
+        * (1.0 - smoothstep(0.65, 1.0, uShockwave))
+        * step(0.01, uShockwave);
+      vec2 radialDir = normalize(pos.xz + vec2(0.0001));
+      pos.xz += radialDir * wavePush * 0.85 * motion;
+      pos.y += wavePush * 0.35 * motion;
+    } else {
+      // Scenes 06–07: Swirling multi-depth purple dust tunnel rushing past the clock
+      float zSpan = 16.0;
+      float zTravel = uTime * uSpeed * (0.55 + aDepth * 0.95) * motion;
+      pos.z = mod(pos.z + zTravel + zSpan * 0.5, zSpan) - zSpan * 0.5;
+
+      // Subtle wake parting around the advancing clock center (0, 0.15, 0)
+      vec2 toCenter = pos.xy - vec2(0.0, 0.15);
+      float radialDist = length(toCenter);
+      float wakeForce = smoothstep(2.1, 0.25, radialDist) * smoothstep(3.2, 0.0, abs(pos.z));
+      pos.xy += normalize(toCenter + vec2(0.0001)) * wakeForce * 0.65 * motion;
+
+      // Gentle spiral energy swirl as Scene 07 ramps uSwirl
+      float swirlAngle = (uTime * 0.22 + (1.0 - aDepth) * 0.8) * uSwirl * motion;
+      pos.xy = rot2d(swirlAngle) * pos.xy;
+
+      // Organic vertical & lateral turbulence
+      pos.x += sin(uTime * 0.65 * motion + aSeed * 17.0) * 0.22;
+      pos.y += cos(uTime * 0.52 * motion + aSeed * 23.0) * 0.18;
+
+      // Scene 07->08 dissolve burst into foreground particle curtain
+      float d = clamp(uDissolve, 0.0, 1.0);
+      pos += aScatter * smoothstep(0.0, 0.9, d) * motion;
+      pos.z += d * (2.6 + aDepth * 3.8) * motion;
+    }
+
+    // Proportional drag parallax
+    pos.x -= uDrag * (0.75 + aDepth * 0.9) * motion;
+
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+
+    float sizeAtten = 48.0 / max(-mvPosition.z, 1.6);
+    float burstBloom = 1.0 + sin(clamp(uDissolve, 0.0, 1.0) * 3.14159265) * 0.45;
+    gl_PointSize = clamp(aScale * uPixelRatio * sizeAtten * burstBloom, 1.4, 14.0 * uPixelRatio);
+
+    float depthFade = smoothstep(-9.0, -2.5, pos.z) * smoothstep(7.5, 2.2, pos.z);
+    vAlpha = (0.35 + aDepth * 0.5) * depthFade;
+    vColorMix = clamp(aSeed * 0.65 + aDepth * 0.35, 0.0, 1.0);
+  }
+`;
+
+const ATMOSPHERIC_DUST_FRAGMENT_SHADER = /* glsl */ `
+  uniform vec3 uPrimaryColor;
+  uniform vec3 uSecondaryColor;
+  uniform float uOpacity;
+
+  varying float vAlpha;
+  varying float vColorMix;
+
+  void main() {
+    vec2 centered = gl_PointCoord - vec2(0.5);
+    float dist = length(centered);
+    if (dist > 0.5) discard;
+
+    float softHalo = smoothstep(0.5, 0.08, dist);
+    float core = smoothstep(0.22, 0.0, dist);
+    vec3 color = mix(uPrimaryColor, uSecondaryColor, vColorMix);
+    color = mix(color, vec3(0.98, 0.95, 1.0), core * 0.48);
+
+    float alpha = (softHalo * 0.76 + core * 0.24) * vAlpha * uOpacity;
+    if (alpha < 0.008) discard;
+
+    gl_FragColor = vec4(color, alpha);
+  }
+`;
+
+/**
+ * Builds a single-draw-call atmospheric fine-dust GPU field for Act II scenes
+ * (Clock arrival shockwave drift and Purple Dust volumetric tunnel/curtain).
+ */
+export function createAtmosphericDustField(
+  options: AtmosphericDustFieldOptions,
+): AtmosphericDustFieldResources {
+  const count = resolveParticleCount(
+    options.requestedCount,
+    options.profile,
+    options.reducedMotion,
+  );
+  const rand = createSeededRandom(options.mode === 'clock-drift' ? 202605 : 202606);
+
+  const positions = new Float32Array(count * 3);
+  const scatterDirs = new Float32Array(count * 3);
+  const scales = new Float32Array(count);
+  const seeds = new Float32Array(count);
+  const depths = new Float32Array(count);
+
+  const isTunnel = options.mode === 'purple-dust-tunnel';
+
+  for (let i = 0; i < count; i += 1) {
+    const i3 = i * 3;
+    const depth = rand();
+    depths[i] = depth;
+
+    if (isTunnel) {
+      const angle = rand() * Math.PI * 2;
+      // Leave a slightly clearer central lane while allowing foreground wisps to cross
+      const radius = (0.35 + Math.pow(rand(), 0.75) * 4.8);
+      positions[i3] = Math.cos(angle) * radius * 1.35;
+      positions[i3 + 1] = Math.sin(angle) * radius * 0.9 + 0.1;
+      positions[i3 + 2] = (rand() - 0.5) * 16.0;
+    } else {
+      positions[i3] = (rand() - 0.5) * 11.5;
+      positions[i3 + 1] = (rand() - 0.5) * 6.8;
+      positions[i3 + 2] = (rand() - 0.5) * 7.5;
+    }
+
+    const sAngle = rand() * Math.PI * 2;
+    const sSpeed = 1.2 + rand() * 3.4;
+    scatterDirs[i3] = Math.cos(sAngle) * sSpeed;
+    scatterDirs[i3 + 1] = Math.sin(sAngle) * sSpeed;
+    scatterDirs[i3 + 2] = (rand() - 0.2) * 2.8;
+
+    // Fine fairy-dust scale distribution
+    scales[i] = (0.13 + Math.pow(rand(), 1.9) * 0.33) * (0.72 + depth * 0.45);
+    seeds[i] = rand();
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('aScatter', new THREE.BufferAttribute(scatterDirs, 3));
+  geometry.setAttribute('aScale', new THREE.BufferAttribute(scales, 1));
+  geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+  geometry.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
+  geometry.computeBoundingSphere();
+
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: options.blending ?? (isTunnel ? THREE.AdditiveBlending : THREE.NormalBlending),
+    uniforms: {
+      uTime: { value: 0 },
+      uSpeed: { value: isTunnel ? 2.1 : 0.4 },
+      uShockwave: { value: 0 },
+      uSwirl: { value: isTunnel ? 0.35 : 0 },
+      uDissolve: { value: 0 },
+      uDrag: { value: 0 },
+      uPixelRatio: {
+        value: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1,
+      },
+      uReducedMotion: { value: options.reducedMotion ? 1 : 0 },
+      uMode: { value: isTunnel ? 1 : 0 },
+      uPrimaryColor: {
+        value: new THREE.Color(
+          options.primaryColorHex ??
+            (isTunnel ? COLOR_PALETTE.softViolet : COLOR_PALETTE.royalPurple),
+        ),
+      },
+      uSecondaryColor: {
+        value: new THREE.Color(
+          options.secondaryColorHex ??
+            (isTunnel ? COLOR_PALETTE.lavenderMist : COLOR_PALETTE.softViolet),
+        ),
+      },
+      uOpacity: { value: isTunnel ? 0.78 : 0.72 },
+    },
+    vertexShader: ATMOSPHERIC_DUST_VERTEX_SHADER,
+    fragmentShader: ATMOSPHERIC_DUST_FRAGMENT_SHADER,
+  });
+
+  return { geometry, material, count };
+}
+
+export function disposeAtmosphericDustField(
+  resources: AtmosphericDustFieldResources | null,
+): void {
+  if (!resources) return;
+  resources.geometry.dispose();
+  resources.material.dispose();
+}
+
 /**
  * Allocates reusable BufferGeometry attributes for general GPU particle effects.
  */
