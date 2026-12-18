@@ -1,5 +1,9 @@
 import { clearAllTimelines, pauseAllTimelines, resumeAllTimelines } from '@/src/animation/timelines';
-import { runDragSnapBack, runSceneTransition } from '@/src/animation/transitions';
+import {
+  killActiveTransitionTimelines,
+  runDragSnapBack,
+  runSceneTransition,
+} from '@/src/animation/transitions';
 import { SWIPE_DEFAULTS } from '@/src/config/experience';
 import {
   getNextSceneId,
@@ -9,6 +13,7 @@ import {
   SCENE_DEFINITIONS,
 } from '@/src/config/scenes';
 import { AssetManager } from '@/src/engine/AssetManager';
+import { audioEngine } from '@/src/engine/AudioEngine';
 import { InteractionManager } from '@/src/engine/InteractionManager';
 import { PerformanceManager } from '@/src/engine/PerformanceManager';
 import { SceneManager } from '@/src/engine/SceneManager';
@@ -24,6 +29,8 @@ export class ExperienceController {
 
   private isInitialized = false;
   private initToken = 0;
+  private transitionToken = 0;
+  private abortPendingTransition: (() => void) | null = null;
   private unsubscribeInteraction: (() => void) | null = null;
   private unsubscribePerformance: (() => void) | null = null;
 
@@ -32,6 +39,13 @@ export class ExperienceController {
 
     const currentToken = ++this.initToken;
     const store = useExperienceStore.getState();
+    store.setError(null);
+    store.setTransitionLocked(false);
+    store.setTransitionProgress(0);
+    store.setDragState({ isDragging: false, dragProgress: 0, dragDirection: 'none' });
+    store.setIdlePromptVisible(false);
+    this.interactionManager.setLocked(false);
+
     store.setStatus('INITIALIZING');
     store.setLoadingState(0.15, 'Assessing device capabilities');
 
@@ -53,24 +67,31 @@ export class ExperienceController {
       });
 
       store.setStatus('LOADING');
-      store.setLoadingState(0.45, 'Registering story chapters');
+      store.setLoadingState(0.4, 'Registering story chapters');
 
       for (const definition of SCENE_DEFINITIONS) {
         this.registerScene(definition.id);
       }
 
-      store.setLoadingState(0.75, 'Preparing opening atmosphere');
+      store.setLoadingState(0.6, 'Preparing boot resources');
       await this.assetManager.preloadBootAssets((progress) => {
         if (currentToken !== this.initToken) return;
-        store.setLoadingState(0.75 + progress.ratio * 0.2);
+        store.setLoadingState(0.6 + progress.ratio * 0.15);
       });
+      if (currentToken !== this.initToken) return;
 
+      // Load only the initial scene's assets; never block boot on later scenes.
+      await this.prepareSceneWithAssets(INITIAL_SCENE_ID, (ratio) => {
+        if (currentToken !== this.initToken) return;
+        store.setLoadingState(0.75 + ratio * 0.2, 'Preparing opening atmosphere');
+      });
       if (currentToken !== this.initToken) return;
 
       await this.sceneManager.activateScene(INITIAL_SCENE_ID);
       if (currentToken !== this.initToken) return;
 
       store.setCurrentScene(INITIAL_SCENE_ID, null);
+      audioEngine.syncSceneAudio(INITIAL_SCENE_ID);
       store.setLoadingState(1, 'Ready');
       store.setStatus('READY');
 
@@ -87,7 +108,7 @@ export class ExperienceController {
     }
   }
 
-  registerScene(sceneId: SceneId, hooks: SceneLifecycleHooks = {}): void {
+  registerScene(sceneId: SceneId, hooks?: SceneLifecycleHooks): void {
     const definition = getSceneById(sceneId);
     this.sceneManager.registerScene(definition, hooks);
     useExperienceStore.getState().registerSceneId(sceneId);
@@ -127,6 +148,16 @@ export class ExperienceController {
     return this.transitionToScene(prevId);
   }
 
+  private async prepareSceneWithAssets(
+    sceneId: SceneId,
+    onProgress?: (ratio: number) => void,
+  ): Promise<void> {
+    await this.assetManager.preloadSceneAssets(sceneId, (progress) => {
+      onProgress?.(progress.ratio);
+    });
+    await this.sceneManager.prepareScene(sceneId);
+  }
+
   async transitionToScene(targetSceneId: SceneId): Promise<boolean> {
     const store = useExperienceStore.getState();
 
@@ -142,10 +173,13 @@ export class ExperienceController {
       return false;
     }
 
+    const currentTransitionToken = ++this.transitionToken;
     const fromSceneId = store.currentSceneId;
     const fromDef = getSceneById(fromSceneId);
     const toDef = getSceneById(targetSceneId);
     const direction = toDef.index >= fromDef.index ? 'forward' : 'backward';
+
+    killActiveTransitionTimelines();
 
     store.setHasStarted(true);
     store.setTransitionLocked(true);
@@ -156,9 +190,40 @@ export class ExperienceController {
     this.interactionManager.setLocked(true);
 
     try {
-      await this.sceneManager.prepareScene(targetSceneId);
+      await this.prepareSceneWithAssets(targetSceneId, (ratio) => {
+        if (currentTransitionToken !== this.transitionToken) return;
+        useExperienceStore.getState().setLoadingState(ratio, `Preparing ${toDef.title}`);
+      });
 
-      await new Promise<void>((resolve) => {
+      if (currentTransitionToken !== this.transitionToken) {
+        return false;
+      }
+
+      const completed = await new Promise<boolean>((resolve, reject) => {
+        let settled = false;
+        const finish = (value: boolean) => {
+          if (settled) return;
+          settled = true;
+          if (this.abortPendingTransition === cancel) {
+            this.abortPendingTransition = null;
+          }
+          resolve(value);
+        };
+        const fail = (error: unknown) => {
+          if (settled) return;
+          settled = true;
+          if (this.abortPendingTransition === cancel) {
+            this.abortPendingTransition = null;
+          }
+          reject(error);
+        };
+        const cancel = () => {
+          killActiveTransitionTimelines();
+          finish(false);
+        };
+
+        this.abortPendingTransition = cancel;
+
         runSceneTransition(
           {
             fromSceneId,
@@ -170,21 +235,40 @@ export class ExperienceController {
           },
           {
             onProgress: (progress) => {
+              if (currentTransitionToken !== this.transitionToken) return;
               useExperienceStore.getState().setTransitionProgress(progress);
             },
-            onMidpoint: () => {
-              void this.sceneManager.activateScene(targetSceneId);
+            onMidpoint: async () => {
+              if (currentTransitionToken !== this.transitionToken) return;
+
+              // Await full destination activation (which guarantees previous scene deactivation).
+              await this.sceneManager.activateScene(targetSceneId);
+
+              if (currentTransitionToken !== this.transitionToken) return;
+
+              // Update store and audio strictly after scene activation succeeds.
               useExperienceStore.getState().setCurrentScene(targetSceneId, fromSceneId);
+              audioEngine.syncSceneAudio(targetSceneId);
+              this.assetManager.disposeSceneAssets(fromSceneId, targetSceneId);
             },
             onComplete: () => {
-              resolve();
+              finish(currentTransitionToken === this.transitionToken);
+            },
+            onError: (error) => {
+              fail(error);
             },
           },
         );
       });
 
-      store.setTransitionProgress(0);
-      store.setTransitionLocked(false);
+      if (!completed || currentTransitionToken !== this.transitionToken) {
+        return false;
+      }
+
+      const latestStore = useExperienceStore.getState();
+      latestStore.setTransitionProgress(0);
+      latestStore.setLoadingState(1, 'Ready');
+      latestStore.setTransitionLocked(false);
       this.interactionManager.setLocked(false);
 
       if (toDef.nextSceneId === null) {
@@ -195,8 +279,30 @@ export class ExperienceController {
 
       return true;
     } catch (error) {
-      store.setTransitionLocked(false);
+      killActiveTransitionTimelines();
+
+      if (currentTransitionToken !== this.transitionToken) {
+        return false;
+      }
+
+      // Restore consistent active scene state if destination activation failed after deactivation.
+      const activeAfterFailure = this.sceneManager.getActiveSceneId();
+      if (activeAfterFailure === null && this.sceneManager.hasScene(fromSceneId)) {
+        try {
+          await this.sceneManager.activateScene(fromSceneId);
+        } catch {
+          // Keep error recovery deterministic even if fallback scene fails to re-enter.
+        }
+      }
+
+      const consistentSceneId = this.sceneManager.getActiveSceneId() ?? fromSceneId;
+      const latestStore = useExperienceStore.getState();
+      latestStore.setCurrentScene(consistentSceneId, latestStore.previousSceneId);
+      audioEngine.syncSceneAudio(consistentSceneId);
+      latestStore.setTransitionProgress(0);
+      latestStore.setTransitionLocked(false);
       this.interactionManager.setLocked(false);
+
       const message =
         error instanceof Error ? error.message : 'Scene transition encountered an error.';
       this.reportError('TRANSITION_FAILED', message, true, targetSceneId);
@@ -225,6 +331,7 @@ export class ExperienceController {
 
     switch (event.type) {
       case 'drag-start':
+        killActiveTransitionTimelines();
         store.setIdlePromptVisible(false);
         store.setDragState({
           isDragging: true,
@@ -254,6 +361,7 @@ export class ExperienceController {
         const currentProgress = store.dragProgress;
         if (Math.abs(currentProgress) > 0.001) {
           runDragSnapBack(
+            store.currentSceneId,
             currentProgress,
             SWIPE_DEFAULTS.snapBackDurationSec,
             store.isReducedMotion,
@@ -296,6 +404,7 @@ export class ExperienceController {
     const store = useExperienceStore.getState();
     if (store.status === 'PLAYING' || store.status === 'WAITING_FOR_INTERACTION') {
       pauseAllTimelines();
+      audioEngine.pauseAllTracks();
       this.interactionManager.clearIdleTimer();
       store.setStatus('PAUSED');
     }
@@ -305,6 +414,7 @@ export class ExperienceController {
     const store = useExperienceStore.getState();
     if (store.status === 'PAUSED') {
       resumeAllTimelines();
+      audioEngine.syncSceneAudio(store.currentSceneId);
       this.enterInteractiveState(store.currentSceneId);
     }
   }
@@ -317,14 +427,19 @@ export class ExperienceController {
   }
 
   async reset(): Promise<void> {
+    this.transitionToken += 1;
+    this.abortPendingTransition?.();
+    this.abortPendingTransition = null;
     clearAllTimelines();
     this.interactionManager.clearIdleTimer();
     this.interactionManager.setLocked(false);
 
     const store = useExperienceStore.getState();
     store.resetExperienceState();
+    await this.prepareSceneWithAssets(INITIAL_SCENE_ID);
     await this.sceneManager.activateScene(INITIAL_SCENE_ID);
     store.setCurrentScene(INITIAL_SCENE_ID, null);
+    audioEngine.syncSceneAudio(INITIAL_SCENE_ID);
     this.enterInteractiveState(INITIAL_SCENE_ID);
   }
 
@@ -348,6 +463,9 @@ export class ExperienceController {
 
   dispose(): void {
     this.initToken += 1;
+    this.transitionToken += 1;
+    this.abortPendingTransition?.();
+    this.abortPendingTransition = null;
     clearAllTimelines();
     this.unsubscribeInteraction?.();
     this.unsubscribeInteraction = null;
@@ -358,6 +476,12 @@ export class ExperienceController {
     this.sceneManager.disposeAll();
     this.assetManager.disposeAll();
     this.isInitialized = false;
+
+    const store = useExperienceStore.getState();
+    store.setTransitionLocked(false);
+    store.setTransitionProgress(0);
+    store.setDragState({ isDragging: false, dragProgress: 0, dragDirection: 'none' });
+    store.setIdlePromptVisible(false);
   }
 }
 

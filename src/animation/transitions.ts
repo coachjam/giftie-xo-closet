@@ -1,26 +1,33 @@
-import gsap from 'gsap';
+import type gsap from 'gsap';
 import { createManagedTimeline, killTimeline } from '@/src/animation/timelines';
 import type { TransitionConfig } from '@/src/types/animation';
+import type { SceneId } from '@/src/types/scene';
 
-const ACTIVE_TRANSITION_TIMELINE_ID = 'experience:scene-transition';
-const SNAP_BACK_TIMELINE_ID = 'experience:drag-snap-back';
+export const ACTIVE_TRANSITION_TIMELINE_ID = 'experience:scene-transition';
+export const SNAP_BACK_TIMELINE_ID = 'experience:drag-snap-back';
 
 export interface TransitionCallbacks {
   onProgress: (progress: number) => void;
-  onMidpoint?: () => void;
+  onMidpoint?: () => Promise<void> | void;
   onComplete: () => void;
+  onError?: (error: unknown) => void;
+}
+
+export function killActiveTransitionTimelines(): void {
+  killTimeline(SNAP_BACK_TIMELINE_ID);
+  killTimeline(ACTIVE_TRANSITION_TIMELINE_ID);
 }
 
 /**
- * Coordinates a GSAP-driven scene transition timeline and guarantees
- * midpoint + completion callbacks even when reduced motion is enabled.
+ * Coordinates a GSAP-driven scene transition timeline and guarantees that
+ * asynchronous midpoint scene activation settles before `onComplete` fires.
+ * Midpoint failures abort the active timeline and propagate via `onError`.
  */
 export function runSceneTransition(
   config: TransitionConfig,
   callbacks: TransitionCallbacks,
 ): gsap.core.Timeline {
-  killTimeline(SNAP_BACK_TIMELINE_ID);
-  killTimeline(ACTIVE_TRANSITION_TIMELINE_ID);
+  killActiveTransitionTimelines();
 
   const effectiveDuration = config.reducedMotion
     ? Math.min(config.durationSec * 0.35, 0.35)
@@ -28,6 +35,38 @@ export function runSceneTransition(
 
   const state = { progress: 0 };
   let midpointTriggered = false;
+  let midpointPromise: Promise<boolean> = Promise.resolve(true);
+  let hasFailed = false;
+  let hasSettled = false;
+
+  const failTransition = (error: unknown) => {
+    if (hasFailed || hasSettled) return;
+    hasFailed = true;
+    hasSettled = true;
+    killTimeline(ACTIVE_TRANSITION_TIMELINE_ID);
+    callbacks.onError?.(error);
+  };
+
+  const triggerMidpoint = () => {
+    if (midpointTriggered) return;
+    midpointTriggered = true;
+
+    try {
+      const result = callbacks.onMidpoint?.();
+      if (result instanceof Promise) {
+        midpointPromise = result.then(
+          () => true,
+          (error) => {
+            failTransition(error);
+            return false;
+          },
+        );
+      }
+    } catch (error) {
+      midpointPromise = Promise.resolve(false);
+      failTransition(error);
+    }
+  };
 
   const timeline = createManagedTimeline({
     id: ACTIVE_TRANSITION_TIMELINE_ID,
@@ -41,19 +80,24 @@ export function runSceneTransition(
     duration: effectiveDuration,
     ease: config.ease,
     onUpdate: () => {
+      if (hasFailed) return;
       callbacks.onProgress(state.progress);
       if (!midpointTriggered && state.progress >= 0.48) {
-        midpointTriggered = true;
-        callbacks.onMidpoint?.();
+        triggerMidpoint();
       }
     },
     onComplete: () => {
+      if (hasFailed) return;
       if (!midpointTriggered) {
-        midpointTriggered = true;
-        callbacks.onMidpoint?.();
+        triggerMidpoint();
       }
-      callbacks.onProgress(1);
-      callbacks.onComplete();
+
+      void midpointPromise.then((succeeded) => {
+        if (!succeeded || hasFailed || hasSettled) return;
+        hasSettled = true;
+        callbacks.onProgress(1);
+        callbacks.onComplete();
+      });
     },
   });
 
@@ -61,21 +105,30 @@ export function runSceneTransition(
 }
 
 /**
- * Smoothly returns an incomplete drag gesture back to resting position (0).
+ * Smoothly returns an incomplete drag gesture back to resting position (0),
+ * registered under the managed timeline registry so transitions cancel it cleanly.
  */
 export function runDragSnapBack(
+  sceneId: SceneId,
   fromProgress: number,
   durationSec: number,
   reducedMotion: boolean,
   onUpdate: (progress: number) => void,
   onComplete?: () => void,
-): gsap.core.Tween {
+): gsap.core.Timeline {
   killTimeline(SNAP_BACK_TIMELINE_ID);
 
   const state = { progress: fromProgress };
   const effectiveDuration = reducedMotion ? 0.12 : durationSec;
 
-  return gsap.to(state, {
+  const timeline = createManagedTimeline({
+    id: SNAP_BACK_TIMELINE_ID,
+    sceneId,
+    durationSec: effectiveDuration,
+    ease: 'power3.out',
+  });
+
+  timeline.to(state, {
     progress: 0,
     duration: effectiveDuration,
     ease: 'power3.out',
@@ -85,6 +138,8 @@ export function runDragSnapBack(
       onComplete?.();
     },
   });
+
+  return timeline;
 }
 
 /**

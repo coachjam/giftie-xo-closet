@@ -13,17 +13,19 @@ export class SceneManager {
   private activeSceneId: SceneId | null = null;
   private isActivating = false;
 
-  registerScene(definition: SceneDefinition, hooks: SceneLifecycleHooks = {}): void {
+  registerScene(definition: SceneDefinition, hooks?: SceneLifecycleHooks): void {
     const existing = this.registry.get(definition.id);
     if (existing) {
-      existing.hooks = { ...existing.hooks, ...hooks };
+      if (hooks) {
+        existing.hooks = { ...existing.hooks, ...hooks };
+      }
       return;
     }
 
     this.registry.set(definition.id, {
       definition,
       lifecycleState: 'REGISTERED',
-      hooks,
+      hooks: hooks ? { ...hooks } : {},
     });
   }
 
@@ -53,6 +55,16 @@ export class SceneManager {
     return this.activeSceneId;
   }
 
+  getActiveSceneIds(): SceneId[] {
+    const active: SceneId[] = [];
+    for (const [id, entry] of this.registry.entries()) {
+      if (entry.lifecycleState === 'ACTIVE') {
+        active.push(id);
+      }
+    }
+    return active;
+  }
+
   getRegisteredSceneIds(): SceneId[] {
     return SCENE_ORDER.filter((id) => this.registry.has(id));
   }
@@ -79,12 +91,17 @@ export class SceneManager {
     }
 
     entry.lifecycleState = 'PREPARING';
-    await entry.hooks.onPrepare?.();
+    try {
+      await entry.hooks.onPrepare?.();
+    } catch (error) {
+      entry.lifecycleState = 'REGISTERED';
+      throw error;
+    }
   }
 
   async activateScene(sceneId: SceneId): Promise<void> {
     if (this.isActivating) {
-      return;
+      throw new Error(`Scene activation conflict while activating: ${sceneId}`);
     }
 
     const nextEntry = this.registry.get(sceneId);
@@ -99,18 +116,41 @@ export class SceneManager {
     this.isActivating = true;
 
     try {
-      if (this.activeSceneId && this.activeSceneId !== sceneId) {
-        await this.deactivateScene(this.activeSceneId);
+      // Enforce single-active invariant: deactivate every active scene before entering target.
+      const activeIds = this.getActiveSceneIds();
+      if (this.activeSceneId && !activeIds.includes(this.activeSceneId)) {
+        activeIds.push(this.activeSceneId);
+      }
+
+      for (const activeId of activeIds) {
+        if (activeId !== sceneId) {
+          await this.deactivateScene(activeId);
+        }
       }
 
       if (nextEntry.lifecycleState === 'REGISTERED') {
         nextEntry.lifecycleState = 'PREPARING';
-        await nextEntry.hooks.onPrepare?.();
+        try {
+          await nextEntry.hooks.onPrepare?.();
+        } catch (prepareError) {
+          nextEntry.lifecycleState = 'REGISTERED';
+          throw prepareError;
+        }
       }
 
       this.activeSceneId = sceneId;
       nextEntry.lifecycleState = 'ACTIVE';
-      await nextEntry.hooks.onEnter?.();
+
+      try {
+        await nextEntry.hooks.onEnter?.();
+      } catch (enterError) {
+        killSceneTimelines(sceneId);
+        nextEntry.lifecycleState = 'REGISTERED';
+        if (this.activeSceneId === sceneId) {
+          this.activeSceneId = null;
+        }
+        throw enterError;
+      }
     } finally {
       this.isActivating = false;
     }
@@ -118,17 +158,19 @@ export class SceneManager {
 
   async deactivateScene(sceneId: SceneId): Promise<void> {
     const entry = this.registry.get(sceneId);
-    if (!entry || entry.lifecycleState !== 'ACTIVE') {
+    if (!entry || (entry.lifecycleState !== 'ACTIVE' && this.activeSceneId !== sceneId)) {
       return;
     }
 
     entry.lifecycleState = 'EXITING';
-    await entry.hooks.onExit?.();
-    killSceneTimelines(sceneId);
-    entry.lifecycleState = 'REGISTERED';
-
-    if (this.activeSceneId === sceneId) {
-      this.activeSceneId = null;
+    try {
+      await entry.hooks.onExit?.();
+    } finally {
+      killSceneTimelines(sceneId);
+      entry.lifecycleState = 'REGISTERED';
+      if (this.activeSceneId === sceneId) {
+        this.activeSceneId = null;
+      }
     }
   }
 

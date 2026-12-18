@@ -46,6 +46,26 @@ class CanvasErrorBoundary extends Component<CanvasErrorBoundaryProps, CanvasErro
   }
 }
 
+function attachStudioEnvironment(
+  gl: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+): () => void {
+  const pmremGenerator = new THREE.PMREMGenerator(gl);
+  const environment = new RoomEnvironment();
+  const renderTarget = pmremGenerator.fromScene(environment, 0.04);
+  environment.dispose();
+  pmremGenerator.dispose();
+
+  scene.environment = renderTarget.texture;
+
+  return () => {
+    if (scene.environment === renderTarget.texture) {
+      scene.environment = null;
+    }
+    renderTarget.dispose();
+  };
+}
+
 function StudioEnvironment({
   onContextLost,
   onContextRestored,
@@ -54,17 +74,11 @@ function StudioEnvironment({
   onContextRestored: () => void;
 }) {
   const gl = useThree((state) => state.gl);
-
-  const envRenderTarget = useMemo(() => {
-    const pmremGenerator = new THREE.PMREMGenerator(gl);
-    const environment = new RoomEnvironment();
-    const target = pmremGenerator.fromScene(environment, 0.04);
-    environment.dispose();
-    pmremGenerator.dispose();
-    return target;
-  }, [gl]);
+  const getThree = useThree((state) => state.get);
 
   useEffect(() => {
+    const detachEnvironment = attachStudioEnvironment(gl, getThree().scene);
+
     const canvas = gl.domElement;
     const handleContextLost = (event: Event) => {
       event.preventDefault();
@@ -80,11 +94,11 @@ function StudioEnvironment({
     return () => {
       canvas.removeEventListener('webglcontextlost', handleContextLost, false);
       canvas.removeEventListener('webglcontextrestored', handleContextRestored, false);
-      envRenderTarget.dispose();
+      detachEnvironment();
     };
-  }, [gl, envRenderTarget, onContextLost, onContextRestored]);
+  }, [gl, getThree, onContextLost, onContextRestored]);
 
-  return <primitive attach="environment" object={envRenderTarget.texture} />;
+  return null;
 }
 
 interface SceneStageProps {

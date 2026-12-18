@@ -305,6 +305,7 @@ export class InteractionManager {
   dispose(): void {
     this.clearIdleTimer();
     this.listeners.clear();
+    this.isLocked = false;
     this.resetGesture();
   }
 }

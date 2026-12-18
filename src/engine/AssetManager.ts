@@ -24,7 +24,7 @@ export class AssetManager {
   /**
    * Loads only assets marked `requiredForBoot: true`.
    * During repository initialization, no binary assets are required for boot,
-   * ensuring zero 404 requests until actual assets are supplied.
+   * avoiding blocking the initial experience on later scenes' assets.
    */
   async preloadBootAssets(onProgress?: ProgressCallback): Promise<LoadedAssetRecord[]> {
     const bootAssets = ASSET_MANIFEST.filter((asset) => asset.requiredForBoot);
@@ -32,15 +32,28 @@ export class AssetManager {
   }
 
   /**
-   * Progressively loads assets associated with a specific scene.
-   * Optional missing assets resolve cleanly with `status: 'MISSING'`.
+   * Progressively loads only the assets associated with a specific upcoming scene.
+   * Reuses cached records (including cached missing optional assets), deduplicates
+   * in-flight requests, and throws only when a required (non-optional) asset fails.
    */
   async preloadSceneAssets(
     sceneId: SceneId,
     onProgress?: ProgressCallback,
   ): Promise<LoadedAssetRecord[]> {
     const assets = getAssetsForScene(sceneId);
-    return this.loadBatch(assets, onProgress);
+    const records = await this.loadBatch(assets, onProgress);
+
+    const requiredFailure = records.find(
+      (record) => !record.definition.optional && record.status !== 'LOADED',
+    );
+    if (requiredFailure) {
+      throw new Error(
+        requiredFailure.errorMessage ??
+          `Required asset "${requiredFailure.definition.id}" failed to load for scene "${sceneId}".`,
+      );
+    }
+
+    return records;
   }
 
   async loadAsset(assetId: string): Promise<LoadedAssetRecord> {
@@ -89,41 +102,55 @@ export class AssetManager {
       return [];
     }
 
-    const results: LoadedAssetRecord[] = [];
+    const uniqueAssets: AssetDefinition[] = [];
+    const seen = new Set<string>();
+    for (const asset of assets) {
+      if (!seen.has(asset.id)) {
+        seen.add(asset.id);
+        uniqueAssets.push(asset);
+      }
+    }
+
+    const total = uniqueAssets.length;
     let completed = 0;
 
-    for (const asset of assets) {
-      onProgress?.({
-        loaded: completed,
-        total: assets.length,
-        ratio: completed / assets.length,
-        currentAssetId: asset.id,
-      });
+    onProgress?.({
+      loaded: 0,
+      total,
+      ratio: 0,
+      currentAssetId: uniqueAssets[0]?.id ?? null,
+    });
 
-      const record = await this.loadAsset(asset.id);
-      results.push(record);
-      completed += 1;
-
-      onProgress?.({
-        loaded: completed,
-        total: assets.length,
-        ratio: completed / assets.length,
-        currentAssetId: asset.id,
-      });
-    }
+    const results = await Promise.all(
+      uniqueAssets.map(async (asset) => {
+        const record = await this.loadAsset(asset.id);
+        completed += 1;
+        onProgress?.({
+          loaded: completed,
+          total,
+          ratio: completed / total,
+          currentAssetId: asset.id,
+        });
+        return record;
+      }),
+    );
 
     return results;
   }
 
   private async executeLoad(definition: AssetDefinition): Promise<LoadedAssetRecord> {
-    if (typeof window === 'undefined') {
-      return {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') {
+      const idleRecord: LoadedAssetRecord = {
         definition,
-        status: 'IDLE',
+        status: definition.optional ? 'MISSING' : 'IDLE',
         data: null,
         loadedAt: null,
         errorMessage: null,
       };
+      if (definition.optional) {
+        this.cache.set(definition.id, idleRecord);
+      }
+      return idleRecord;
     }
 
     try {
@@ -131,12 +158,14 @@ export class AssetManager {
       if (!response.ok) {
         const missingRecord: LoadedAssetRecord = {
           definition,
-          status: 'MISSING',
+          status: definition.optional ? 'MISSING' : 'ERROR',
           data: null,
           loadedAt: null,
-          errorMessage: `Asset not yet supplied at ${definition.url}`,
+          errorMessage: `Asset not available at ${definition.url} (HTTP ${response.status})`,
         };
-        this.cache.set(definition.id, missingRecord);
+        if (definition.optional) {
+          this.cache.set(definition.id, missingRecord);
+        }
         return missingRecord;
       }
 
@@ -168,7 +197,9 @@ export class AssetManager {
         loadedAt: null,
         errorMessage: message,
       };
-      this.cache.set(definition.id, failedRecord);
+      if (definition.optional) {
+        this.cache.set(definition.id, failedRecord);
+      }
       return failedRecord;
     }
   }
@@ -203,7 +234,10 @@ export class AssetManager {
 
   disposeAsset(assetId: string): void {
     const record = this.cache.get(assetId);
-    if (!record) return;
+    if (!record || record.status !== 'LOADED') {
+      // Preserve cached MISSING entries so revisits do not repeat unnecessary network requests.
+      return;
+    }
 
     if (record.data instanceof THREE.Texture) {
       record.data.dispose();

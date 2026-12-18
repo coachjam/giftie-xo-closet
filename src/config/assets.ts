@@ -1,4 +1,5 @@
 import type { AssetDefinition, AudioTrackId } from '@/src/types/experience';
+import type { SceneId } from '@/src/types/scene';
 
 /**
  * Centralized asset manifest for Giftie XO Closet — The Purple Pearl.
@@ -154,6 +155,6 @@ export const AUDIO_ASSET_URLS: Readonly<Partial<Record<AudioTrackId, string>>> =
   'water-ambience': '/audio/water-ambience.mp3',
 };
 
-export function getAssetsForScene(sceneId: string): AssetDefinition[] {
-  return ASSET_MANIFEST.filter((asset) => asset.sceneIds.some((id) => id === sceneId));
+export function getAssetsForScene(sceneId: SceneId): AssetDefinition[] {
+  return ASSET_MANIFEST.filter((asset) => asset.sceneIds.includes(sceneId));
 }

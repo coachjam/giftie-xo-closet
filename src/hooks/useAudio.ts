@@ -1,16 +1,16 @@
 'use client';
 
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { audioEngine } from '@/src/engine/AudioEngine';
 import { useExperienceStore } from '@/src/store/useExperienceStore';
 
+/**
+ * Reactive audio state and user-action interface.
+ * Scene-to-audio synchronization is owned centrally by ExperienceController
+ * to avoid duplicate sync calls across multiple hook consumers.
+ */
 export function useAudio() {
   const audio = useExperienceStore((state) => state.audio);
-  const currentSceneId = useExperienceStore((state) => state.currentSceneId);
-
-  useEffect(() => {
-    audioEngine.syncSceneAudio(currentSceneId);
-  }, [currentSceneId]);
 
   const unlockAudio = useCallback(() => {
     return audioEngine.unlock();

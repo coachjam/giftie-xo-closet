@@ -29,12 +29,7 @@ export function SceneAtmosphereRig({
   const { atmosphere } = definition;
 
   useEffect(() => {
-    experienceController.registerScene(definition.id, {
-      onPrepare: () => undefined,
-      onEnter: () => undefined,
-      onExit: () => undefined,
-      onDispose: () => undefined,
-    });
+    experienceController.registerScene(definition.id);
   }, [definition.id]);
 
   useFrame((_, delta) => {
