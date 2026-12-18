@@ -41,9 +41,10 @@ giftie-xo-closet/
 │   ├── ARCHITECTURE.md          # System architecture & technical decisions
 │   └── PRD.md                   # Product requirements, budgets & QA criteria
 ├── public/
-│   ├── images/                  # Optimized WebP portraits & preview.jpg social share card
+│   ├── preview.jpg              # OpenGraph / Twitter social preview image (/preview.jpg)
+│   ├── images/                  # Optimized WebP portraits (giftie-01..03.webp)
 │   ├── models/                  # Optional custom GLB model slots (graceful procedural fallbacks)
-│   ├── audio/                   # Optional custom MP3 slots (graceful Web Audio fallbacks)
+│   ├── audio/                   # Bundled main soundtrack (piano-main.mp3) & optional ambience MP3 slots
 │   └── fonts/                   # Optional self-hosted font directory
 ├── src/
 │   ├── animation/               # camera.ts, particles.ts, physics.ts, timelines.ts, transitions.ts, typography.ts
@@ -82,9 +83,9 @@ Manages deterministic states (`INITIALIZING → LOADING → READY → PLAYING / 
 - Guards against mobile edge cases: ignores non-primary multi-touch pointers, prevents accidental micro-tap velocity commits (`absDeltaX >= 22px`), and cleanly cancels active drags on `window.blur` or `pointercancel`.
 
 ### 4.4 Hybrid `AudioEngine` + `ProceduralSoundscape`
-- Respects browser autoplay policies: unlocks strictly on the visitor's first deliberate tap, drag, or keyboard gesture.
-- **Custom MP3 Priority:** Automatically detects and plays any uploaded `.mp3` tracks in `public/audio/` with smooth sine-eased volume crossfades and scene-aware intimacy ducking (softer piano inside `closet`).
-- **Live Web Audio Fallback:** When MP3 files are not supplied, seamlessly engages `ProceduralSoundscape`—synthesizing an evolving felt-piano score in D-flat major / B-flat minor, 60 BPM clock ticking, woodland breeze, lakeside water ambience, and synchronized cinematic SFX cues (`magical-chimes`, `transition-whoosh`, `portrait-morph`, `monument-emerge`, `closet-door-open`, `closet-door-close`, `swipe-snap`).
+- Respects browser autoplay policies: unlocks strictly on the visitor's first deliberate tap, drag, or keyboard gesture, invoking `HTMLAudioElement.play()` synchronously inside the user gesture for reliable iOS Safari and Android Chrome playback.
+- **Bundled Main Soundtrack (`public/audio/piano-main.mp3`):** Streams directly via `HTMLAudioElement` with seamless looping across all 11 scenes, sine-eased volume crossfades, and scene-aware intimacy ducking (softer level inside `closet` and `farewell`).
+- **Live Web Audio Ambience & SFX:** Uses `ProceduralSoundscape` for subtle scene ambience (60 BPM clock ticking, woodland breeze, lakeside water ambience) and synchronized cinematic SFX cues (`magical-chimes`, `transition-whoosh`, `portrait-morph`, `monument-emerge`, `closet-door-open`, `closet-door-close`, `swipe-snap`), with automatic drop-in `.mp3` upgrade support.
 - Automatically pauses audio and WebGL frames when the browser tab becomes hidden (`visibilitychange`) and resumes on return.
 
 ### 4.5 Adaptive `PerformanceManager` & WebGL Lifecycle
@@ -98,5 +99,5 @@ Manages deterministic states (`INITIALIZING → LOADING → READY → PLAYING / 
 ## 5. Deployment Architecture (Vercel)
 
 - Stateless frontend Next.js application requiring no database or server secrets.
-- Configured with `vercel.json` and `next.config.ts` headers for edge caching of `/images/*`, `/models/*`, `/audio/*`, and immutable `/fonts/*`, plus security headers (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
-- OpenGraph and Twitter share previews resolve `/images/preview.jpg` alongside brand logo metadata (`https://coachjam.vercel.app/logo.png`) and Schema.org `CreativeWork` JSON-LD.
+- Configured with `vercel.json` and `next.config.ts` headers for edge caching of `/preview.jpg`, `/images/*`, `/models/*`, `/audio/*`, and immutable `/fonts/*`, plus security headers (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
+- OpenGraph and Twitter share previews resolve `/preview.jpg` alongside brand logo metadata (`https://coachjam.vercel.app/logo.png`) and Schema.org `CreativeWork` JSON-LD.

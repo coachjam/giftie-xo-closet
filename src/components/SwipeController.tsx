@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { audioEngine } from '@/src/engine/AudioEngine';
 import { useAudio } from '@/src/hooks/useAudio';
 import { useSwipe } from '@/src/hooks/useSwipe';
 
@@ -10,40 +11,42 @@ interface SwipeControllerProps {
 
 /**
  * Full-viewport interaction surface connecting touch, mouse drag, and keyboard
- * gestures to the centralized InteractionManager while unlocking Web Audio
- * strictly on the visitor's first deliberate gesture.
+ * gestures to the centralized InteractionManager while unlocking Web Audio and
+ * streaming HTMLAudio playback strictly on the visitor's deliberate gesture.
  */
 export function SwipeController({ children }: SwipeControllerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { isDragging } = useSwipe(containerRef);
-  const { isUnlocked, unlockAudio } = useAudio();
+  const { isUnlocked, isMuted, unlockAudio } = useAudio();
 
-  const handleFirstInteraction = () => {
-    if (!isUnlocked) {
+  const handleUserGesture = () => {
+    if (!isUnlocked || (!isMuted && audioEngine.needsGestureResume())) {
       void unlockAudio();
     }
   };
 
   useEffect(() => {
-    if (isUnlocked) return;
-    const handleFirstKey = (event: KeyboardEvent) => {
+    const handleKeyGesture = (event: KeyboardEvent) => {
       if (
         event.key === 'ArrowLeft' ||
         event.key === 'ArrowRight' ||
         event.key === 'Enter' ||
         event.key === ' '
       ) {
-        void unlockAudio();
+        if (!isUnlocked || (!isMuted && audioEngine.needsGestureResume())) {
+          void unlockAudio();
+        }
       }
     };
-    window.addEventListener('keydown', handleFirstKey, { passive: true });
-    return () => window.removeEventListener('keydown', handleFirstKey);
-  }, [isUnlocked, unlockAudio]);
+    window.addEventListener('keydown', handleKeyGesture, { passive: true });
+    return () => window.removeEventListener('keydown', handleKeyGesture);
+  }, [isUnlocked, isMuted, unlockAudio]);
 
   return (
     <div
       ref={containerRef}
-      onPointerDown={handleFirstInteraction}
+      onPointerDown={handleUserGesture}
+      onClick={handleUserGesture}
       className={`relative h-dvh w-screen overflow-hidden overscroll-none select-none touch-none ${
         isDragging ? 'cursor-grabbing' : 'cursor-grab'
       }`}

@@ -42,7 +42,7 @@ const SITE_TITLE = 'Giftie XO Closet — The Purple Pearl';
 const SITE_DESCRIPTION =
   'An interactive cinematic storytelling experience dedicated to Giftie XO — The Purple Pearl. Creative direction and development by Joel Amosu (JAM).';
 const CREATOR_LOGO_URL = 'https://coachjam.vercel.app/logo.png';
-const PREVIEW_IMAGE_URL = '/images/preview.jpg';
+const PREVIEW_IMAGE_URL = '/preview.jpg';
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),

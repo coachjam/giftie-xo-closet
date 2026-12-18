@@ -34,7 +34,7 @@ The application must present exactly 11 ordered scenes within one continuous vie
 ### 2.3 Audio Requirements
 - Audio must never auto-play before deliberate visitor interaction (tap, drag, or navigation key press).
 - Must provide visible top-right mute/unmute control (`M` keyboard shortcut) and accessible volume adjustment.
-- Piano score must evolve smoothly across scenes, soften intimately inside the Memory Closet, and support drop-in custom `.mp3` files in `public/audio/` without code changes.
+- Bundled main website soundtrack (`public/audio/piano-main.mp3`) must loop smoothly across all 11 scenes, soften intimately inside the Memory Closet, and pair with subtle environmental ambience and SFX.
 - Audio and animations must pause automatically when switching browser tabs or locking a mobile device.
 
 ### 2.4 Readability & Accessibility
@@ -62,6 +62,6 @@ The application must present exactly 11 ordered scenes within one continuous vie
 - [x] All 11 scenes initialize, activate, deactivate, and dispose GPU resources cleanly.
 - [x] Forward traversal, backward traversal, concurrent transition locking, and *Return to Beginning* reset verified.
 - [x] Missing optional `.glb` and `.mp3` files degrade gracefully with procedural 3D rigs and Web Audio soundscape.
-- [x] OpenGraph (`/images/preview.jpg`) and brand logo (`https://coachjam.vercel.app/logo.png`) social preview metadata configured.
+- [x] OpenGraph (`/preview.jpg`) and brand logo (`https://coachjam.vercel.app/logo.png`) social preview metadata configured.
 - [x] Production `next.config.ts` and `vercel.json` caching headers configured.
 - [x] Manual visual & touch check recommended on physical iOS Safari and Android Chrome devices after live Vercel deployment.

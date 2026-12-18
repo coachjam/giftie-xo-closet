@@ -11,7 +11,7 @@ An immersive, mobile-first 3D interactive cinematic storytelling experience dedi
 - **One Continuous 11-Scene World:** Flows seamlessly through *Awakening → Welcome → Clock → Purple Dust → Forest → Lake → Portrait → Purple Pearl → Monument → The Memory Closet → Farewell* with zero page reloads or conventional website chrome.
 - **Custom 3D & GLSL Visuals:** Procedural particle choreography, reflective purple lake water shader with ripples, illuminated purple woodland, recurring glowing purple butterfly motif, rising engraved wooden monument, and an arched luxury Memory Closet with hinged double doors.
 - **Organic Photographic Reveals:** Three frameless feathered portrait transformations (`giftie-01..03.webp`) with distinct entrance animations that morph with surrounding particles into **Circle**, **Triangle**, and glowing **Heart** formations while preserving natural proportions.
-- **Synchronized Hybrid Audio:** Emotional felt-piano soundtrack evolving across all 11 chapters with environmental ambience (clock ticking, forest breeze, water) and synchronized sound effects—with automatic crossfading support for drop-in `.mp3` files in `public/audio/`.
+- **Synchronized Hybrid Audio:** Bundled atmospheric main soundtrack (`public/audio/piano-main.mp3`) with smooth crossfading and scene-aware volume ducking across all 11 chapters, paired with subtle environmental ambience (clock ticking, forest breeze, water) and synchronized sound effects.
 - **Mobile-First Performance & Accessibility:** Adaptive `HIGH / BALANCED / LITE` GPU quality tiers, background-tab WebGL pausing, `prefers-reduced-motion` support, touch swipe/drag + keyboard navigation, and mobile-optimized typography contrast.
 
 ---
@@ -58,8 +58,9 @@ npm run start
 
 The experience runs out of the box with its procedural 3D environments and live Web Audio soundscape, and automatically upgrades when optional custom assets are placed in `public/`:
 
-- **Portraits & Social Preview (`public/images/`)**: `giftie-01.webp`, `giftie-02.webp`, `giftie-03.webp`, `preview.jpg`
-- **Optional Audio (`public/audio/`)**: `piano-main.mp3`, `clock-ticking.mp3`, `magical-chimes.mp3`, `forest-ambience.mp3`, `water-ambience.mp3`
+- **Social Preview (`public/`)**: `preview.jpg` (served at `/preview.jpg`)
+- **Portraits (`public/images/`)**: `giftie-01.webp`, `giftie-02.webp`, `giftie-03.webp`
+- **Audio (`public/audio/`)**: `piano-main.mp3` (bundled main website soundtrack), plus optional ambience/SFX drop-ins (`clock-ticking.mp3`, `magical-chimes.mp3`, `forest-ambience.mp3`, `water-ambience.mp3`)
 - **Optional 3D Models (`public/models/`)**: `antique-clock.glb`, `purple-forest.glb`, `purple-butterfly.glb`, `wooden-monument.glb`, `purple-closet.glb`
 
 ---

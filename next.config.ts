@@ -37,6 +37,10 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/preview.jpg',
+        headers: [{ key: 'Cache-Control', value: MEDIA_CACHE_HEADER }],
+      },
+      {
         source: '/images/:path*',
         headers: [{ key: 'Cache-Control', value: MEDIA_CACHE_HEADER }],
       },

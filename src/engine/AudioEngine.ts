@@ -20,16 +20,19 @@ const CATEGORY_VOLUME_SCALE: Record<AudioChannelCategory, number> = {
   sfx: AUDIO_DEFAULTS.sfxVolume,
 };
 
+const BUNDLED_AUDIO_TRACKS: ReadonlySet<AudioTrackId> = new Set<AudioTrackId>(['piano-main']);
+
 /**
  * Centralized Phase 07 hybrid audio engine.
  *
- * - Prefers uploaded MP3 files in `public/audio/` with smooth volume crossfades
- *   and scene-aware dynamic intimacy ducking.
- * - Automatically falls back to the pure Web Audio `ProceduralSoundscape`
- *   (emotional felt piano, clock ticking, woodland breeze, lake ambience, and
- *   synchronized cinematic SFX) for any track whose MP3 file is not yet supplied.
- * - Enforces browser autoplay rules (unlocking strictly after visitor interaction),
- *   synchronizes mute/volume with Zustand, and cleans up safely under Strict Mode.
+ * - Plays the bundled main website soundtrack (`public/audio/piano-main.mp3`)
+ *   directly via HTMLAudioElement with synchronous user-gesture unlock, seamless
+ *   cross-scene looping, sine-eased volume crossfades, and intimacy ducking.
+ * - Uses `ProceduralSoundscape` strictly for subtle scene ambience (clock ticking,
+ *   woodland breeze, lakeside water) and cinematic SFX when optional ambience MP3s
+ *   are not supplied.
+ * - Enforces browser autoplay rules, synchronizes mute/volume with Zustand,
+ *   and cleans up safely under React Strict Mode.
  */
 export class AudioEngine {
   private audioContext: AudioContext | null = null;
@@ -43,6 +46,7 @@ export class AudioEngine {
   private isMuted = false;
   private currentSceneId: SceneId = 'awakening';
   private sessionToken = 0;
+  private needsMediaGestureResume = false;
 
   private syncPreferencesFromStore(): void {
     const { audio } = useExperienceStore.getState();
@@ -123,6 +127,113 @@ export class AudioEngine {
     this.activeFades.set(track.id, timer);
   }
 
+  private ensureManagedTrack(
+    trackId: AudioTrackId,
+    url: string,
+    category: AudioChannelCategory,
+    loop: boolean,
+  ): ManagedAudioTrack {
+    const existing = this.tracks.get(trackId);
+    if (existing && existing.available) {
+      existing.loop = loop;
+      existing.element.loop = loop;
+      return existing;
+    }
+
+    const element = new Audio(url);
+    element.loop = loop;
+    element.preload = 'auto';
+    element.setAttribute('playsinline', '');
+    element.volume = 0;
+
+    const managed: ManagedAudioTrack = {
+      id: trackId,
+      category,
+      loop,
+      element,
+      available: true,
+    };
+
+    this.tracks.set(trackId, managed);
+    this.availabilityChecked.set(trackId, true);
+    return managed;
+  }
+
+  private startManagedTrack(
+    managed: ManagedAudioTrack,
+    currentSession: number,
+  ): Promise<boolean> {
+    const targetVol = this.computeEffectiveVolume(managed.category, managed.id);
+
+    if (!managed.loop) {
+      managed.element.currentTime = 0;
+      managed.element.volume = targetVol;
+    }
+
+    if (!managed.element.paused && managed.loop) {
+      this.needsMediaGestureResume = false;
+      this.fadeTrackVolume(managed, targetVol, AUDIO_DEFAULTS.crossfadeDurationMs * 0.6);
+      return Promise.resolve(true);
+    }
+
+    if (managed.loop && managed.element.currentTime === 0) {
+      managed.element.volume = 0;
+    } else if (managed.loop) {
+      managed.element.volume = Math.min(managed.element.volume, targetVol);
+    }
+
+    // Invoke play() synchronously inside the caller's gesture tick for iOS Safari / mobile support.
+    const playPromise = managed.element.play();
+
+    return Promise.resolve(playPromise)
+      .then(() => {
+        if (currentSession !== this.sessionToken || this.isMuted) {
+          managed.element.pause();
+          return false;
+        }
+        this.needsMediaGestureResume = false;
+        if (managed.loop) {
+          this.fadeTrackVolume(managed, targetVol, AUDIO_DEFAULTS.crossfadeDurationMs);
+        }
+        return true;
+      })
+      .catch((error: unknown) => {
+        const errorName =
+          error && typeof error === 'object' && 'name' in error
+            ? String((error as { name?: unknown }).name)
+            : '';
+
+        // Autoplay restriction or transient abort: keep the real track ready for the next gesture.
+        if (
+          errorName === 'NotAllowedError' ||
+          errorName === 'AbortError' ||
+          BUNDLED_AUDIO_TRACKS.has(managed.id)
+        ) {
+          this.needsMediaGestureResume = true;
+          return false;
+        }
+
+        managed.available = false;
+        this.availabilityChecked.set(managed.id, false);
+        if (this.audioContext) {
+          this.soundscape.attachContext(this.audioContext, this.masterVolume, this.isMuted);
+          this.soundscape.enableTrack(managed.id);
+          return true;
+        }
+        return false;
+      });
+  }
+
+  needsGestureResume(): boolean {
+    if (this.isMuted) return false;
+    const mainTrack = this.tracks.get('piano-main');
+    if (this.needsMediaGestureResume) return true;
+    if (mainTrack && mainTrack.available && mainTrack.element.paused) {
+      return true;
+    }
+    return false;
+  }
+
   async unlock(): Promise<boolean> {
     if (typeof window === 'undefined') return false;
 
@@ -138,9 +249,20 @@ export class AudioEngine {
         this.audioContext = new AudioCtx();
       }
 
-      if (this.audioContext && this.audioContext.state === 'suspended') {
-        await this.audioContext.resume();
-      }
+      const resumeContextPromise =
+        this.audioContext && this.audioContext.state === 'suspended'
+          ? this.audioContext.resume().catch(() => undefined)
+          : Promise.resolve();
+
+      const store = useExperienceStore.getState();
+      store.setAudioUnlocked(true);
+      store.setAudioPlaying(!this.isMuted);
+
+      // Start the bundled main website soundtrack synchronously inside the user gesture
+      // BEFORE awaiting AudioContext.resume() so iOS Safari and Android Chrome allow playback.
+      this.syncSceneAudio(store.currentSceneId);
+
+      await resumeContextPromise;
 
       if (currentSession !== this.sessionToken) {
         return false;
@@ -148,12 +270,11 @@ export class AudioEngine {
 
       if (this.audioContext) {
         this.soundscape.attachContext(this.audioContext, this.masterVolume, this.isMuted);
+        if (!this.isMuted) {
+          this.syncSceneAudio(useExperienceStore.getState().currentSceneId);
+        }
       }
 
-      const store = useExperienceStore.getState();
-      store.setAudioUnlocked(true);
-      store.setAudioPlaying(!this.isMuted);
-      this.syncSceneAudio(store.currentSceneId);
       return true;
     } catch {
       return false;
@@ -169,6 +290,7 @@ export class AudioEngine {
     this.applyVolumeToTracks();
 
     if (muted) {
+      this.needsMediaGestureResume = false;
       this.soundscape.pauseAll();
     } else if (store.audio.isUnlocked) {
       if (this.audioContext && this.audioContext.state === 'suspended') {
@@ -182,11 +304,9 @@ export class AudioEngine {
     this.syncPreferencesFromStore();
     const store = useExperienceStore.getState();
     if (!store.audio.isUnlocked) {
-      void this.unlock().then((unlocked) => {
-        if (unlocked) {
-          this.setMuted(false);
-        }
-      });
+      this.isMuted = false;
+      store.setAudioMuted(false);
+      void this.unlock();
       return;
     }
     this.setMuted(!this.isMuted);
@@ -208,6 +328,9 @@ export class AudioEngine {
     const desiredTracks = [...definition.audioTracks];
     const store = useExperienceStore.getState();
     store.setActiveAudioTracks(desiredTracks);
+
+    // Ensure synthesized piano is never active alongside the bundled website soundtrack.
+    this.soundscape.disableTrack('piano-main');
 
     // Smoothly fade out HTMLAudio tracks no longer needed by the destination scene.
     for (const [trackId, track] of this.tracks.entries()) {
@@ -246,7 +369,7 @@ export class AudioEngine {
 
     store.setAudioPlaying(true);
 
-    // Activate desired tracks (real MP3 if present, seamless Web Audio soundscape otherwise).
+    // Activate desired tracks (bundled main MP3 immediately, optional ambience/SFX with Web Audio fallback).
     for (const trackId of desiredTracks) {
       const { loop } = this.getTrackMetadata(trackId);
       void this.playTrack(trackId, loop);
@@ -283,7 +406,8 @@ export class AudioEngine {
 
   /**
    * Loads and plays a specific track from `public/audio/` with crossfade ramp.
-   * If the MP3 file is not yet uploaded, falls back cleanly to `ProceduralSoundscape`.
+   * Bundled tracks (such as the main website soundtrack) start synchronously without
+   * waiting on a network HEAD probe so mobile autoplay restrictions never reject them.
    */
   async playTrack(trackId: AudioTrackId, loopOverride?: boolean): Promise<boolean> {
     this.syncPreferencesFromStore();
@@ -298,38 +422,10 @@ export class AudioEngine {
     const meta = this.getTrackMetadata(trackId);
     const loop = loopOverride ?? meta.loop;
 
-    const existing = this.tracks.get(trackId);
-    if (existing && existing.available) {
-      existing.loop = loop;
-      existing.element.loop = loop;
-      const targetVol = this.computeEffectiveVolume(existing.category, trackId);
-
-      if (!loop) {
-        existing.element.currentTime = 0;
-        existing.element.volume = targetVol;
-      }
-
-      if (!existing.element.paused && loop) {
-        this.fadeTrackVolume(existing, targetVol, AUDIO_DEFAULTS.crossfadeDurationMs * 0.6);
-        return true;
-      }
-
-      try {
-        if (loop) {
-          existing.element.volume = 0;
-        }
-        await existing.element.play();
-        if (currentSession !== this.sessionToken) {
-          existing.element.pause();
-          return false;
-        }
-        if (loop) {
-          this.fadeTrackVolume(existing, targetVol, AUDIO_DEFAULTS.crossfadeDurationMs);
-        }
-        return true;
-      } catch {
-        return false;
-      }
+    // Fast path for already-created or bundled primary MP3 tracks (synchronous play() call).
+    if (url && (BUNDLED_AUDIO_TRACKS.has(trackId) || this.tracks.get(trackId)?.available)) {
+      const managed = this.ensureManagedTrack(trackId, url, meta.category, loop);
+      return this.startManagedTrack(managed, currentSession);
     }
 
     const available = url ? await this.probeTrackAvailability(trackId, url) : false;
@@ -348,42 +444,10 @@ export class AudioEngine {
     }
 
     if (!available || !url) {
-      // Engage live Web Audio procedural soundscape fallback for this track.
-      if (this.audioContext) {
-        this.soundscape.attachContext(this.audioContext, this.masterVolume, this.isMuted);
-        this.soundscape.enableTrack(trackId);
-        return true;
-      }
-      return false;
-    }
-
-    try {
-      const element = new Audio(url);
-      element.loop = loop;
-      element.preload = 'metadata';
-      const targetVol = this.computeEffectiveVolume(meta.category, trackId);
-      element.volume = loop ? 0 : targetVol;
-
-      const managed: ManagedAudioTrack = {
-        id: trackId,
-        category: meta.category,
-        loop,
-        element,
-        available: true,
-      };
-      this.tracks.set(trackId, managed);
-
-      await element.play();
-      if (currentSession !== this.sessionToken) {
-        element.pause();
+      if (BUNDLED_AUDIO_TRACKS.has(trackId)) {
         return false;
       }
-      if (loop) {
-        this.fadeTrackVolume(managed, targetVol, AUDIO_DEFAULTS.crossfadeDurationMs);
-      }
-      return true;
-    } catch {
-      this.availabilityChecked.set(trackId, false);
+      // Engage live Web Audio procedural soundscape fallback for optional ambience/SFX.
       if (this.audioContext) {
         this.soundscape.attachContext(this.audioContext, this.masterVolume, this.isMuted);
         this.soundscape.enableTrack(trackId);
@@ -391,9 +455,17 @@ export class AudioEngine {
       }
       return false;
     }
+
+    const managed = this.ensureManagedTrack(trackId, url, meta.category, loop);
+    return this.startManagedTrack(managed, currentSession);
   }
 
   private async probeTrackAvailability(trackId: AudioTrackId, url: string): Promise<boolean> {
+    if (BUNDLED_AUDIO_TRACKS.has(trackId)) {
+      this.availabilityChecked.set(trackId, true);
+      return true;
+    }
+
     const cached = this.availabilityChecked.get(trackId);
     if (cached !== undefined) {
       return cached;
@@ -455,6 +527,7 @@ export class AudioEngine {
 
   dispose(): void {
     this.sessionToken += 1;
+    this.needsMediaGestureResume = false;
     this.pauseAllTracks();
     for (const track of this.tracks.values()) {
       track.element.src = '';

@@ -211,7 +211,9 @@ export class AssetManager {
       } else if (definition.type === 'model') {
         data = await this.loadGltfModel(definition.url);
       } else if (definition.type === 'audio') {
-        data = await this.loadAudioBuffer(definition.url);
+        // Audio tracks stream directly via AudioEngine's HTMLAudioElement; avoid
+        // downloading the full MP3 twice into an unused ArrayBuffer.
+        data = { url: definition.url };
       }
 
       const loadedRecord: LoadedAssetRecord = {
@@ -257,14 +259,6 @@ export class AssetManager {
         reject(error instanceof Error ? error : new Error(`Unable to load GLTF model: ${url}`));
       });
     });
-  }
-
-  private async loadAudioBuffer(url: string): Promise<ArrayBuffer> {
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`Unable to fetch audio asset: ${url}`);
-    }
-    return response.arrayBuffer();
   }
 
   disposeAsset(assetId: string): void {
