@@ -12,7 +12,8 @@ import { useReducedMotion } from '@/src/hooks/useReducedMotion';
 
 /**
  * Root client orchestrator shell mounting the WebGL canvas, gesture surface,
- * audio coordinator, loading veil, and semantic scene overlay.
+ * audio coordinator, loading veil, semantic scene overlay, and browser
+ * visibility pause/resume lifecycle.
  */
 export function ExperienceShell() {
   useReducedMotion();
@@ -20,7 +21,18 @@ export function ExperienceShell() {
   useEffect(() => {
     void experienceController.initialize();
 
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        experienceController.pause();
+      } else {
+        experienceController.resume();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       audioEngine.dispose();
       experienceController.dispose();
     };

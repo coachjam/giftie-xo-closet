@@ -42,7 +42,8 @@ export function resetSceneCameraOffset(): void {
 
 /**
  * Smoothly damps a Three.js PerspectiveCamera toward a scene camera preset
- * with optional proportional drag parallax and scripted scene offsets.
+ * with optional proportional drag parallax, subtle handheld cinema breathing,
+ * silky transition lens push, and scripted scene offsets.
  */
 export function applyDampedCameraPreset(
   camera: THREE.PerspectiveCamera,
@@ -50,19 +51,31 @@ export function applyDampedCameraPreset(
   dragProgress: number,
   deltaSec: number,
   reducedMotion: boolean,
+  elapsedSec = 0,
+  transitionProgress = 0,
 ): void {
   const dragOffsetX = reducedMotion ? 0 : dragProgress * 0.85;
   const dragOffsetZ = reducedMotion ? 0 : Math.abs(dragProgress) * 0.35;
   const motionFactor = reducedMotion ? 0 : 1;
 
+  // Subtle organic cinema breathing micro-drift so still shots feel alive.
+  const breathX = motionFactor * Math.sin(elapsedSec * 0.42) * 0.032;
+  const breathY = motionFactor * Math.cos(elapsedSec * 0.34) * 0.022;
+
+  // Silky optical lens breath peaking at midpoint during scene dissolves.
+  const transitionWave =
+    transitionProgress > 0 && transitionProgress < 1
+      ? Math.sin(transitionProgress * Math.PI) * motionFactor
+      : 0;
+
   _targetPosition.set(
-    preset.position.x + dragOffsetX + _scenePosOffset.x * motionFactor,
-    preset.position.y + _scenePosOffset.y * motionFactor,
-    preset.position.z - dragOffsetZ + _scenePosOffset.z * motionFactor,
+    preset.position.x + dragOffsetX + _scenePosOffset.x * motionFactor + breathX,
+    preset.position.y + _scenePosOffset.y * motionFactor + breathY,
+    preset.position.z - dragOffsetZ + _scenePosOffset.z * motionFactor - transitionWave * 0.24,
   );
   _targetLookAt.set(
-    preset.target.x + dragOffsetX * 0.35 + _sceneLookOffset.x * motionFactor,
-    preset.target.y + _sceneLookOffset.y * motionFactor,
+    preset.target.x + dragOffsetX * 0.35 + _sceneLookOffset.x * motionFactor + breathX * 0.35,
+    preset.target.y + _sceneLookOffset.y * motionFactor + breathY * 0.25,
     preset.target.z + _sceneLookOffset.z * motionFactor,
   );
 
@@ -71,8 +84,8 @@ export function applyDampedCameraPreset(
   dampVector3(_currentLookAt, _targetLookAt, dampingLambda, deltaSec);
   camera.lookAt(_currentLookAt);
 
-  const targetFov = preset.fov + _sceneFovOffset * motionFactor;
-  if (Math.abs(camera.fov - targetFov) > 0.05) {
+  const targetFov = preset.fov + _sceneFovOffset * motionFactor + transitionWave * 1.5;
+  if (Math.abs(camera.fov - targetFov) > 0.04) {
     camera.fov = THREE.MathUtils.damp(
       camera.fov,
       targetFov,

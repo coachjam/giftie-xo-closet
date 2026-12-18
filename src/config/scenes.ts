@@ -85,7 +85,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     actLabel: 'Act II · The Philosophy of Time',
     componentName: 'ClockScene',
     title: 'Some people watch time pass.',
-    subtitle: 'Foundation ready for the antique clock arrival and rhythmic ticking.',
+    subtitle: 'A quiet pause inside the turning of the hours.',
     blueprintReference: 'Scene 05',
     implementationPhase: 'Phase 03',
     requiresInteraction: true,

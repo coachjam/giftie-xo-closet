@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { resetSceneCameraOffset, setSceneCameraOffset } from '@/src/animation/camera';
 import { createManagedTimeline, killTimeline } from '@/src/animation/timelines';
 import { COLOR_PALETTE } from '@/src/config/experience';
+import { audioEngine } from '@/src/engine/AudioEngine';
 import { SceneAtmosphereRig } from '@/src/scenes/SceneAtmosphereRig';
 import {
   OrganicPortraitPlane,
@@ -437,25 +438,28 @@ export function PortraitScene(props: SceneComponentProps) {
     // --- Hold all 3 portraits proudly visible together (3.6s -> 4.6s) ---
 
     // --- PHASE 2 (4.6s -> 6.6s): CIRCLE formation + graceful orbital motion ---
-    tl.to(
-      state,
-      {
-        morphCircle: 1,
-        circleMix: 1,
-        circleOrbitAngle: Math.PI * 0.65,
-        p1EdgeDissolve: 0.14,
-        p2EdgeDissolve: 0.12,
-        p3EdgeDissolve: 0.14,
-        particleOpacity: 0.92,
-        particleSpin: 0.62,
-        camOrbitAngle: 0.18,
-        camPosZ: 0.65,
-        duration: 1.9,
-        ease: 'sine.inOut',
-      },
-      4.6,
-    )
+    tl.call(() => audioEngine.playSfx('portrait-morph'), undefined, 4.6)
+      .to(
+        state,
+        {
+          morphCircle: 1,
+          circleMix: 1,
+          circleOrbitAngle: Math.PI * 0.65,
+          p1EdgeDissolve: 0.14,
+          p2EdgeDissolve: 0.12,
+          p3EdgeDissolve: 0.14,
+          particleOpacity: 0.92,
+          particleSpin: 0.62,
+          camOrbitAngle: 0.18,
+          camPosZ: 0.65,
+          duration: 1.9,
+          ease: 'sine.inOut',
+        },
+        4.6,
+      )
       // --- PHASE 3 (6.6s -> 8.6s): TRIANGLE formation (portraits form balanced triad inside sacred prism!) ---
+      .call(() => audioEngine.playSfx('portrait-morph'), undefined, 6.6)
+      .call(() => audioEngine.playSfx('magical-chimes'), undefined, 8.6)
       .to(
         state,
         {

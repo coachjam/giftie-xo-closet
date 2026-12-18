@@ -188,6 +188,7 @@ export class ExperienceController {
     store.setTransitionProgress(0);
     store.setDragState({ isDragging: false, dragProgress: 0, dragDirection: 'none' });
     this.interactionManager.setLocked(true);
+    audioEngine.playSfx('transition-whoosh');
 
     try {
       await this.prepareSceneWithAssets(targetSceneId, (ratio) => {
@@ -360,6 +361,7 @@ export class ExperienceController {
       case 'swipe-cancel': {
         const currentProgress = store.dragProgress;
         if (Math.abs(currentProgress) > 0.001) {
+          audioEngine.playSfx('swipe-snap');
           runDragSnapBack(
             store.currentSceneId,
             currentProgress,

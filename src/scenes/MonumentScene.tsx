@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { resetSceneCameraOffset, setSceneCameraOffset } from '@/src/animation/camera';
 import { createManagedTimeline, killTimeline } from '@/src/animation/timelines';
 import { COLOR_PALETTE } from '@/src/config/experience';
+import { audioEngine } from '@/src/engine/AudioEngine';
 import { SceneAtmosphereRig } from '@/src/scenes/SceneAtmosphereRig';
 import { PurpleButterflyMotif } from '@/src/scenes/shared/PurpleButterflyMotif';
 import { PurpleForestEnvironment } from '@/src/scenes/shared/PurpleForestEnvironment';
@@ -527,7 +528,8 @@ export function MonumentScene(props: SceneComponentProps) {
     });
 
     // 1. Monument rises majestically out of the still purple lake (0.0s -> 2.4s)
-    tl.to(state, { lakeRipple: 1, duration: 2.8, ease: 'power1.out' }, 0.15)
+    tl.call(() => audioEngine.playSfx('monument-emerge'), undefined, 0.18)
+      .to(state, { lakeRipple: 1, duration: 2.8, ease: 'power1.out' }, 0.15)
       .to(
         state,
         {
@@ -550,6 +552,7 @@ export function MonumentScene(props: SceneComponentProps) {
         0.3,
       )
       // 3. Glowing invisible-hand quote engraving across the carved wood tablet (2.6s -> 5.6s)
+      .call(() => audioEngine.playSfx('magical-chimes'), undefined, 2.65)
       .to(
         state,
         {

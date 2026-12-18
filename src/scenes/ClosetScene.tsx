@@ -11,6 +11,7 @@ import {
 } from '@/src/animation/particles';
 import { createManagedTimeline, killTimeline } from '@/src/animation/timelines';
 import { COLOR_PALETTE } from '@/src/config/experience';
+import { audioEngine } from '@/src/engine/AudioEngine';
 import { SceneAtmosphereRig } from '@/src/scenes/SceneAtmosphereRig';
 import {
   OrganicPortraitPlane,
@@ -440,6 +441,7 @@ export function ClosetScene(props: SceneComponentProps) {
       0,
     )
       // 2. Doors gently swing open -> warm pearlescent interior light emerges (1.8s -> 3.6s)
+      .call(() => audioEngine.playSfx('closet-door-open'), undefined, 1.82)
       .to(
         state,
         {
@@ -472,6 +474,7 @@ export function ClosetScene(props: SceneComponentProps) {
         },
         7.15,
       )
+      .call(() => audioEngine.playSfx('closet-door-close'), undefined, 7.5)
       .to(
         state,
         {

@@ -17,6 +17,26 @@ import type { SceneDefinition } from '@/src/types/scene';
 const _targetBgColor = new THREE.Color();
 const _targetFogColor = new THREE.Color();
 
+const MOOD_EXPOSURE: Record<SceneDefinition['atmosphere']['mood'], number> = {
+  'pearl-daylight': 1.04,
+  'lavender-haze': 1.08,
+  'twilight-violet': 1.12,
+  'deep-sanctuary': 1.16,
+};
+
+function updateStageExposure(
+  renderer: THREE.WebGLRenderer,
+  mood: SceneDefinition['atmosphere']['mood'],
+  lerpFactor: number,
+): void {
+  const targetExposure = MOOD_EXPOSURE[mood] ?? 1.08;
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(
+    renderer.toneMappingExposure,
+    targetExposure,
+    lerpFactor,
+  );
+}
+
 interface FallbackBackdropProps {
   backgroundHex: string;
   accentHex: string;
@@ -221,6 +241,8 @@ function SceneStage({
       );
     }
 
+    updateStageExposure(state.gl, definition.atmosphere.mood, colorLerpFactor);
+
     if (state.camera instanceof THREE.PerspectiveCamera) {
       applyDampedCameraPreset(
         state.camera,
@@ -228,6 +250,8 @@ function SceneStage({
         dragProgress,
         safeDelta,
         reducedMotion,
+        state.clock.elapsedTime,
+        transitionProgress,
       );
     }
   });

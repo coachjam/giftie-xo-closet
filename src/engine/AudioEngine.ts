@@ -1,8 +1,9 @@
 import { ASSET_MAP, AUDIO_ASSET_URLS } from '@/src/config/assets';
 import { AUDIO_DEFAULTS } from '@/src/config/experience';
 import { getSceneById } from '@/src/config/scenes';
+import { ProceduralSoundscape } from '@/src/engine/ProceduralSoundscape';
 import { useExperienceStore } from '@/src/store/useExperienceStore';
-import type { AudioChannelCategory, AudioTrackId } from '@/src/types/experience';
+import type { AudioChannelCategory, AudioTrackId, SoundEffectId } from '@/src/types/experience';
 import type { SceneId } from '@/src/types/scene';
 
 interface ManagedAudioTrack {
@@ -20,20 +21,27 @@ const CATEGORY_VOLUME_SCALE: Record<AudioChannelCategory, number> = {
 };
 
 /**
- * Centralized audio coordinator prepared for Phase 07 sound design.
+ * Centralized Phase 07 hybrid audio engine.
  *
- * Enforces browser autoplay restrictions (unlocking strictly after visitor
- * interaction), synchronizes track playback and volume with scene progression
- * and the Zustand store, handles missing audio files silently with caching,
- * and cancels in-flight work cleanly across React Strict Mode mount cycles.
+ * - Prefers uploaded MP3 files in `public/audio/` with smooth volume crossfades
+ *   and scene-aware dynamic intimacy ducking.
+ * - Automatically falls back to the pure Web Audio `ProceduralSoundscape`
+ *   (emotional felt piano, clock ticking, woodland breeze, lake ambience, and
+ *   synchronized cinematic SFX) for any track whose MP3 file is not yet supplied.
+ * - Enforces browser autoplay rules (unlocking strictly after visitor interaction),
+ *   synchronizes mute/volume with Zustand, and cleans up safely under Strict Mode.
  */
 export class AudioEngine {
   private audioContext: AudioContext | null = null;
+  private readonly soundscape = new ProceduralSoundscape();
   private readonly tracks = new Map<AudioTrackId, ManagedAudioTrack>();
   private readonly availabilityChecked = new Map<AudioTrackId, boolean>();
   private readonly inFlightProbes = new Map<AudioTrackId, Promise<boolean>>();
+  private readonly activeFades = new Map<AudioTrackId, ReturnType<typeof setInterval>>();
+
   private masterVolume: number = AUDIO_DEFAULTS.masterVolume;
   private isMuted = false;
+  private currentSceneId: SceneId = 'awakening';
   private sessionToken = 0;
 
   private syncPreferencesFromStore(): void {
@@ -53,9 +61,66 @@ export class AudioEngine {
     };
   }
 
-  private computeEffectiveVolume(category: AudioChannelCategory): number {
+  private getSceneVolumeMultiplier(trackId: AudioTrackId): number {
+    if (trackId === 'piano-main') {
+      if (this.currentSceneId === 'closet') return 0.72;
+      if (this.currentSceneId === 'farewell') return 0.8;
+    }
+    return 1;
+  }
+
+  private computeEffectiveVolume(category: AudioChannelCategory, trackId?: AudioTrackId): number {
     if (this.isMuted) return 0;
-    return Math.max(0, Math.min(1, this.masterVolume * CATEGORY_VOLUME_SCALE[category]));
+    const sceneScale = trackId ? this.getSceneVolumeMultiplier(trackId) : 1;
+    return Math.max(0, Math.min(1, this.masterVolume * CATEGORY_VOLUME_SCALE[category] * sceneScale));
+  }
+
+  private cancelFade(trackId: AudioTrackId): void {
+    const timer = this.activeFades.get(trackId);
+    if (timer) {
+      clearInterval(timer);
+      this.activeFades.delete(trackId);
+    }
+  }
+
+  private fadeTrackVolume(
+    track: ManagedAudioTrack,
+    targetVolume: number,
+    durationMs: number,
+    onDone?: () => void,
+  ): void {
+    this.cancelFade(track.id);
+    const clampedTarget = Math.max(0, Math.min(1, targetVolume));
+    const startVolume = track.element.volume;
+
+    if (durationMs <= 40 || Math.abs(startVolume - clampedTarget) < 0.005) {
+      track.element.volume = clampedTarget;
+      onDone?.();
+      return;
+    }
+
+    const stepMs = 30;
+    const totalSteps = Math.max(1, Math.round(durationMs / stepMs));
+    let currentStep = 0;
+
+    const timer = setInterval(() => {
+      currentStep += 1;
+      const ratio = Math.min(1, currentStep / totalSteps);
+      // Smooth sine ease-in-out curve for natural crossfades
+      const eased = 0.5 - Math.cos(ratio * Math.PI) * 0.5;
+      track.element.volume = Math.max(
+        0,
+        Math.min(1, startVolume + (clampedTarget - startVolume) * eased),
+      );
+
+      if (ratio >= 1) {
+        this.cancelFade(track.id);
+        track.element.volume = clampedTarget;
+        onDone?.();
+      }
+    }, stepMs);
+
+    this.activeFades.set(track.id, timer);
   }
 
   async unlock(): Promise<boolean> {
@@ -81,6 +146,10 @@ export class AudioEngine {
         return false;
       }
 
+      if (this.audioContext) {
+        this.soundscape.attachContext(this.audioContext, this.masterVolume, this.isMuted);
+      }
+
       const store = useExperienceStore.getState();
       store.setAudioUnlocked(true);
       store.setAudioPlaying(!this.isMuted);
@@ -96,9 +165,15 @@ export class AudioEngine {
     const store = useExperienceStore.getState();
     store.setAudioMuted(muted);
     store.setAudioPlaying(store.audio.isUnlocked && !muted);
+    this.soundscape.setMix(this.masterVolume, this.isMuted);
     this.applyVolumeToTracks();
 
-    if (!muted && store.audio.isUnlocked) {
+    if (muted) {
+      this.soundscape.pauseAll();
+    } else if (store.audio.isUnlocked) {
+      if (this.audioContext && this.audioContext.state === 'suspended') {
+        void this.audioContext.resume();
+      }
       this.syncSceneAudio(store.currentSceneId);
     }
   }
@@ -120,23 +195,42 @@ export class AudioEngine {
   setMasterVolume(volume: number): void {
     this.masterVolume = Math.max(0, Math.min(1, volume));
     useExperienceStore.getState().setMasterVolume(this.masterVolume);
+    this.soundscape.setMix(this.masterVolume, this.isMuted);
     this.applyVolumeToTracks();
   }
 
   syncSceneAudio(sceneId: SceneId): void {
     this.syncPreferencesFromStore();
+    this.currentSceneId = sceneId;
+    this.soundscape.setScene(sceneId);
+
     const definition = getSceneById(sceneId);
     const desiredTracks = [...definition.audioTracks];
     const store = useExperienceStore.getState();
     store.setActiveAudioTracks(desiredTracks);
 
-    // Stop tracks no longer needed by the destination scene.
+    // Smoothly fade out HTMLAudio tracks no longer needed by the destination scene.
     for (const [trackId, track] of this.tracks.entries()) {
       if (!desiredTracks.includes(trackId)) {
-        track.element.pause();
-        if (!track.loop) {
-          track.element.currentTime = 0;
-        }
+        this.fadeTrackVolume(track, 0, AUDIO_DEFAULTS.crossfadeDurationMs * 0.75, () => {
+          track.element.pause();
+          if (!track.loop) {
+            track.element.currentTime = 0;
+          }
+        });
+      }
+    }
+
+    // Stop unneeded procedural ambience layers cleanly.
+    const allProceduralCandidates: readonly AudioTrackId[] = [
+      'piano-main',
+      'clock-ticking',
+      'forest-ambience',
+      'water-ambience',
+    ];
+    for (const candidate of allProceduralCandidates) {
+      if (!desiredTracks.includes(candidate)) {
+        this.soundscape.disableTrack(candidate);
       }
     }
 
@@ -146,9 +240,13 @@ export class AudioEngine {
       return;
     }
 
+    if (this.audioContext && this.audioContext.state === 'suspended') {
+      void this.audioContext.resume();
+    }
+
     store.setAudioPlaying(true);
 
-    // Activate desired tracks (missing files are resolved and cached silently).
+    // Activate desired tracks (real MP3 if present, seamless Web Audio soundscape otherwise).
     for (const trackId of desiredTracks) {
       const { loop } = this.getTrackMetadata(trackId);
       void this.playTrack(trackId, loop);
@@ -156,9 +254,36 @@ export class AudioEngine {
   }
 
   /**
-   * Loads and plays a specific track once the corresponding file has been
-   * placed in `public/audio/`. Missing files are marked unavailable silently
-   * and cached so no repeated network requests occur.
+   * Plays a synchronized one-shot cinematic sound effect cue.
+   * Respects audio unlock, mute state, and master volume.
+   */
+  playSfx(cue: SoundEffectId): void {
+    this.syncPreferencesFromStore();
+    const store = useExperienceStore.getState();
+    if (typeof window === 'undefined' || !store.audio.isUnlocked || this.isMuted) {
+      return;
+    }
+
+    if (cue === 'magical-chimes') {
+      const mp3Available = this.availabilityChecked.get('magical-chimes');
+      if (mp3Available === true) {
+        void this.playTrack('magical-chimes', false);
+        return;
+      }
+    }
+
+    if (this.audioContext) {
+      if (this.audioContext.state === 'suspended') {
+        void this.audioContext.resume();
+      }
+      this.soundscape.attachContext(this.audioContext, this.masterVolume, this.isMuted);
+      this.soundscape.playSfx(cue);
+    }
+  }
+
+  /**
+   * Loads and plays a specific track from `public/audio/` with crossfade ramp.
+   * If the MP3 file is not yet uploaded, falls back cleanly to `ProceduralSoundscape`.
    */
   async playTrack(trackId: AudioTrackId, loopOverride?: boolean): Promise<boolean> {
     this.syncPreferencesFromStore();
@@ -170,44 +295,65 @@ export class AudioEngine {
     }
 
     const url = AUDIO_ASSET_URLS[trackId];
-    if (!url) return false;
-
     const meta = this.getTrackMetadata(trackId);
     const loop = loopOverride ?? meta.loop;
 
     const existing = this.tracks.get(trackId);
-    if (existing) {
-      if (!existing.available) return false;
+    if (existing && existing.available) {
       existing.loop = loop;
       existing.element.loop = loop;
-      existing.element.volume = this.computeEffectiveVolume(existing.category);
+      const targetVol = this.computeEffectiveVolume(existing.category, trackId);
+
       if (!loop) {
         existing.element.currentTime = 0;
+        existing.element.volume = targetVol;
       }
+
       if (!existing.element.paused && loop) {
+        this.fadeTrackVolume(existing, targetVol, AUDIO_DEFAULTS.crossfadeDurationMs * 0.6);
         return true;
       }
+
       try {
+        if (loop) {
+          existing.element.volume = 0;
+        }
         await existing.element.play();
-        return currentSession === this.sessionToken;
+        if (currentSession !== this.sessionToken) {
+          existing.element.pause();
+          return false;
+        }
+        if (loop) {
+          this.fadeTrackVolume(existing, targetVol, AUDIO_DEFAULTS.crossfadeDurationMs);
+        }
+        return true;
       } catch {
         return false;
       }
     }
 
-    const available = await this.probeTrackAvailability(trackId, url);
-    if (!available || currentSession !== this.sessionToken) {
+    const available = url ? await this.probeTrackAvailability(trackId, url) : false;
+    if (currentSession !== this.sessionToken) {
       return false;
     }
 
-    // Re-check store state after async probe in case scene changed or user muted.
     const latestStore = useExperienceStore.getState();
     this.syncPreferencesFromStore();
     if (
       !latestStore.audio.isUnlocked ||
       this.isMuted ||
-      !latestStore.audio.activeTracks.includes(trackId)
+      (!latestStore.audio.activeTracks.includes(trackId) && loop)
     ) {
+      return false;
+    }
+
+    if (!available || !url) {
+      // Engage live Web Audio procedural soundscape fallback for this track.
+      if (this.audioContext) {
+        this.soundscape.attachContext(this.audioContext, this.masterVolume, this.isMuted);
+        this.soundscape.enableTrack(trackId);
+        return true;
+      }
       return false;
     }
 
@@ -215,7 +361,8 @@ export class AudioEngine {
       const element = new Audio(url);
       element.loop = loop;
       element.preload = 'metadata';
-      element.volume = this.computeEffectiveVolume(meta.category);
+      const targetVol = this.computeEffectiveVolume(meta.category, trackId);
+      element.volume = loop ? 0 : targetVol;
 
       const managed: ManagedAudioTrack = {
         id: trackId,
@@ -231,9 +378,17 @@ export class AudioEngine {
         element.pause();
         return false;
       }
+      if (loop) {
+        this.fadeTrackVolume(managed, targetVol, AUDIO_DEFAULTS.crossfadeDurationMs);
+      }
       return true;
     } catch {
       this.availabilityChecked.set(trackId, false);
+      if (this.audioContext) {
+        this.soundscape.attachContext(this.audioContext, this.masterVolume, this.isMuted);
+        this.soundscape.enableTrack(trackId);
+        return true;
+      }
       return false;
     }
   }
@@ -256,9 +411,11 @@ export class AudioEngine {
 
     const probePromise = fetch(url, { method: 'HEAD' })
       .then((response) => {
-        const ok = response.ok;
-        this.availabilityChecked.set(trackId, ok);
-        return ok;
+        const contentType = response.headers?.get('content-type') ?? '';
+        const isAudioOrBinary =
+          response.ok && !contentType.toLowerCase().includes('text/html');
+        this.availabilityChecked.set(trackId, isAudioOrBinary);
+        return isAudioOrBinary;
       })
       .catch(() => {
         this.availabilityChecked.set(trackId, false);
@@ -273,9 +430,13 @@ export class AudioEngine {
   }
 
   pauseAllTracks(): void {
+    for (const trackId of this.activeFades.keys()) {
+      this.cancelFade(trackId);
+    }
     for (const track of this.tracks.values()) {
       track.element.pause();
     }
+    this.soundscape.pauseAll();
   }
 
   getTrackCount(): number {
@@ -284,7 +445,8 @@ export class AudioEngine {
 
   private applyVolumeToTracks(): void {
     for (const track of this.tracks.values()) {
-      track.element.volume = this.computeEffectiveVolume(track.category);
+      this.cancelFade(track.id);
+      track.element.volume = this.computeEffectiveVolume(track.category, track.id);
       if (this.isMuted) {
         track.element.pause();
       }
@@ -299,6 +461,7 @@ export class AudioEngine {
     }
     this.tracks.clear();
     this.inFlightProbes.clear();
+    this.soundscape.detachContext();
 
     if (this.audioContext && this.audioContext.state !== 'closed') {
       void this.audioContext.close();

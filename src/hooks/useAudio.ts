@@ -4,6 +4,8 @@ import { useCallback } from 'react';
 import { audioEngine } from '@/src/engine/AudioEngine';
 import { useExperienceStore } from '@/src/store/useExperienceStore';
 
+import type { SoundEffectId } from '@/src/types/experience';
+
 /**
  * Reactive audio state and user-action interface.
  * Scene-to-audio synchronization is owned centrally by ExperienceController
@@ -24,10 +26,15 @@ export function useAudio() {
     audioEngine.setMasterVolume(volume);
   }, []);
 
+  const playSfx = useCallback((cue: SoundEffectId) => {
+    audioEngine.playSfx(cue);
+  }, []);
+
   return {
     ...audio,
     unlockAudio,
     toggleMute,
     setVolume,
+    playSfx,
   };
 }

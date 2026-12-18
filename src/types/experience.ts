@@ -54,6 +54,15 @@ export type AudioTrackId =
 
 export type AudioChannelCategory = 'music' | 'ambience' | 'sfx';
 
+export type SoundEffectId =
+  | 'magical-chimes'
+  | 'transition-whoosh'
+  | 'portrait-morph'
+  | 'monument-emerge'
+  | 'closet-door-open'
+  | 'closet-door-close'
+  | 'swipe-snap';
+
 export interface AudioTrackState {
   id: AudioTrackId;
   category: AudioChannelCategory;
