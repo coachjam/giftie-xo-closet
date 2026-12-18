@@ -10,6 +10,7 @@ export type SceneId =
   | 'portrait'
   | 'purple-pearl'
   | 'monument'
+  | 'closet'
   | 'farewell';
 
 export type ActId = 'act-1' | 'act-2' | 'act-3' | 'act-4' | 'act-5';
@@ -90,6 +91,7 @@ export interface SceneComponentProps {
   definition: SceneDefinition;
   isActive: boolean;
   dragProgress: number;
+  transitionProgress: number;
   reducedMotion: boolean;
   qualityProfile: QualityProfile;
 }

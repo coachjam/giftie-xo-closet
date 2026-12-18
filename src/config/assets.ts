@@ -4,17 +4,16 @@ import type { SceneId } from '@/src/types/scene';
 /**
  * Centralized asset manifest for Giftie XO Closet — The Purple Pearl.
  *
- * All assets are marked `requiredForBoot: false` and `optional: true` during
- * repository initialization so the shell operates cleanly without 404 errors
- * until the final photographs, GLB models, and audio tracks are supplied.
+ * Planned binary paths remain optional declarations until supplied in their
+ * dedicated phases so missing assets resolve cleanly without blocking boot.
  */
 export const ASSET_MANIFEST: readonly AssetDefinition[] = [
-  // Photographs (Phase 05)
+  // Photographs (Phase 05 & reused in Scene 10 Closet)
   {
     id: 'image-giftie-01',
     type: 'image',
     url: '/images/giftie-01.webp',
-    sceneIds: ['portrait', 'purple-pearl'],
+    sceneIds: ['portrait', 'purple-pearl', 'closet'],
     requiredForBoot: false,
     optional: true,
     estimatedSizeKb: 180,
@@ -23,7 +22,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     id: 'image-giftie-02',
     type: 'image',
     url: '/images/giftie-02.webp',
-    sceneIds: ['portrait', 'purple-pearl'],
+    sceneIds: ['portrait', 'purple-pearl', 'closet'],
     requiredForBoot: false,
     optional: true,
     estimatedSizeKb: 180,
@@ -32,7 +31,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     id: 'image-giftie-03',
     type: 'image',
     url: '/images/giftie-03.webp',
-    sceneIds: ['portrait', 'purple-pearl'],
+    sceneIds: ['portrait', 'purple-pearl', 'closet'],
     requiredForBoot: false,
     optional: true,
     estimatedSizeKb: 180,
@@ -61,7 +60,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     id: 'model-purple-butterfly',
     type: 'model',
     url: '/models/purple-butterfly.glb',
-    sceneIds: ['awakening', 'forest', 'lake', 'portrait', 'monument', 'farewell'],
+    sceneIds: ['awakening', 'welcome', 'forest', 'lake', 'portrait', 'monument', 'closet', 'farewell'],
     requiredForBoot: false,
     optional: true,
     estimatedSizeKb: 140,
@@ -74,6 +73,15 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     requiredForBoot: false,
     optional: true,
     estimatedSizeKb: 360,
+  },
+  {
+    id: 'model-purple-closet',
+    type: 'model',
+    url: '/models/purple-closet.glb',
+    sceneIds: ['closet'],
+    requiredForBoot: false,
+    optional: true,
+    estimatedSizeKb: 420,
   },
 
   // Audio Tracks (Phase 07)
@@ -91,6 +99,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
       'portrait',
       'purple-pearl',
       'monument',
+      'closet',
       'farewell',
     ],
     requiredForBoot: false,
@@ -112,7 +121,7 @@ export const ASSET_MANIFEST: readonly AssetDefinition[] = [
     id: 'magical-chimes',
     type: 'audio',
     url: '/audio/magical-chimes.mp3',
-    sceneIds: ['welcome', 'purple-pearl', 'monument'],
+    sceneIds: ['welcome', 'purple-pearl', 'monument', 'closet'],
     requiredForBoot: false,
     optional: true,
     loop: false,

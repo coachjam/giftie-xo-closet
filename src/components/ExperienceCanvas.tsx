@@ -5,7 +5,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { applyDampedCameraPreset } from '@/src/animation/camera';
-import { QUALITY_PROFILES } from '@/src/config/experience';
+import { LightweightParticleField } from '@/src/animation/particles';
+import { COLOR_PALETTE, QUALITY_PROFILES } from '@/src/config/experience';
 import { getSceneById } from '@/src/config/scenes';
 import { SCENE_COMPONENTS } from '@/src/scenes';
 import { useExperienceStore } from '@/src/store/useExperienceStore';
@@ -16,9 +17,81 @@ import type { SceneDefinition } from '@/src/types/scene';
 const _targetBgColor = new THREE.Color();
 const _targetFogColor = new THREE.Color();
 
+interface FallbackBackdropProps {
+  backgroundHex: string;
+  accentHex: string;
+  reducedMotion: boolean;
+}
+
+/**
+ * Lightweight 2D Canvas atmospheric particle backdrop used when WebGL is
+ * unavailable or lost so the opening atmosphere remains gracefully alive.
+ */
+function FallbackParticleBackdrop({
+  backgroundHex,
+  accentHex,
+  reducedMotion,
+}: FallbackBackdropProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const field = new LightweightParticleField(reducedMotion ? 24 : 56);
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      field.resize(width, height);
+    };
+
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const draw = (now: number) => {
+      const deltaSec = Math.min(Math.max((now - lastTime) / 1000, 0), 0.1);
+      lastTime = now;
+      field.render(ctx, accentHex || COLOR_PALETTE.royalPurple, deltaSec, reducedMotion);
+      if (!reducedMotion) {
+        rafId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    draw(lastTime);
+
+    return () => {
+      window.removeEventListener('resize', resize);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [accentHex, reducedMotion]);
+
+  return (
+    <div
+      className="fixed inset-0 z-0 h-dvh w-screen transition-colors duration-700"
+      style={{ backgroundColor: backgroundHex }}
+      aria-hidden="true"
+    >
+      <canvas ref={canvasRef} className="h-full w-full opacity-75" />
+    </div>
+  );
+}
+
 interface CanvasErrorBoundaryProps {
   children: ReactNode;
   fallbackBackground: string;
+  fallbackAccent: string;
+  reducedMotion: boolean;
 }
 
 interface CanvasErrorBoundaryState {
@@ -35,10 +108,10 @@ class CanvasErrorBoundary extends Component<CanvasErrorBoundaryProps, CanvasErro
   render() {
     if (this.state.hasError) {
       return (
-        <div
-          className="h-full w-full transition-colors duration-700"
-          style={{ backgroundColor: this.props.fallbackBackground }}
-          aria-hidden="true"
+        <FallbackParticleBackdrop
+          backgroundHex={this.props.fallbackBackground}
+          accentHex={this.props.fallbackAccent}
+          reducedMotion={this.props.reducedMotion}
         />
       );
     }
@@ -104,6 +177,7 @@ function StudioEnvironment({
 interface SceneStageProps {
   definition: SceneDefinition;
   dragProgress: number;
+  transitionProgress: number;
   reducedMotion: boolean;
   qualityProfile: QualityProfile;
   onContextLost: () => void;
@@ -113,6 +187,7 @@ interface SceneStageProps {
 function SceneStage({
   definition,
   dragProgress,
+  transitionProgress,
   reducedMotion,
   qualityProfile,
   onContextLost,
@@ -177,6 +252,7 @@ function SceneStage({
         definition={definition}
         isActive={true}
         dragProgress={dragProgress}
+        transitionProgress={transitionProgress}
         reducedMotion={reducedMotion}
         qualityProfile={qualityProfile}
       />
@@ -187,6 +263,7 @@ function SceneStage({
 export function ExperienceCanvas() {
   const currentSceneId = useExperienceStore((state) => state.currentSceneId);
   const dragProgress = useExperienceStore((state) => state.dragProgress);
+  const transitionProgress = useExperienceStore((state) => state.transitionProgress);
   const performanceProfile = useExperienceStore((state) => state.performanceProfile);
   const deviceCapabilities = useExperienceStore((state) => state.deviceCapabilities);
   const isReducedMotion = useExperienceStore((state) => state.isReducedMotion);
@@ -209,10 +286,10 @@ export function ExperienceCanvas() {
 
   if (!hasWebGL || isWebGLContextLost) {
     return (
-      <div
-        className="fixed inset-0 z-0 h-dvh w-screen transition-colors duration-700"
-        style={{ backgroundColor: activeDefinition.atmosphere.backgroundHex }}
-        aria-hidden="true"
+      <FallbackParticleBackdrop
+        backgroundHex={activeDefinition.atmosphere.backgroundHex}
+        accentHex={activeDefinition.atmosphere.accentHex}
+        reducedMotion={isReducedMotion}
       />
     );
   }
@@ -223,7 +300,11 @@ export function ExperienceCanvas() {
       style={{ backgroundColor: activeDefinition.atmosphere.backgroundHex }}
       aria-hidden="true"
     >
-      <CanvasErrorBoundary fallbackBackground={activeDefinition.atmosphere.backgroundHex}>
+      <CanvasErrorBoundary
+        fallbackBackground={activeDefinition.atmosphere.backgroundHex}
+        fallbackAccent={activeDefinition.atmosphere.accentHex}
+        reducedMotion={isReducedMotion}
+      >
         <Canvas
           dpr={[1, qualitySettings.maxDpr]}
           shadows={qualitySettings.shadows && !isSoftwareWebGL}
@@ -250,6 +331,7 @@ export function ExperienceCanvas() {
             <SceneStage
               definition={activeDefinition}
               dragProgress={dragProgress}
+              transitionProgress={transitionProgress}
               reducedMotion={isReducedMotion}
               qualityProfile={performanceProfile}
               onContextLost={handleContextLost}

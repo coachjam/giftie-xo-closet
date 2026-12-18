@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { AwakeningScene } from '@/src/scenes/AwakeningScene';
 import { ClockScene } from '@/src/scenes/ClockScene';
+import { ClosetScene } from '@/src/scenes/ClosetScene';
 import { FarewellScene } from '@/src/scenes/FarewellScene';
 import { ForestScene } from '@/src/scenes/ForestScene';
 import { LakeScene } from '@/src/scenes/LakeScene';
@@ -21,5 +22,6 @@ export const SCENE_COMPONENTS: Readonly<Record<SceneId, ComponentType<SceneCompo
   portrait: PortraitScene,
   'purple-pearl': PurplePearlScene,
   monument: MonumentScene,
+  closet: ClosetScene,
   farewell: FarewellScene,
 };
