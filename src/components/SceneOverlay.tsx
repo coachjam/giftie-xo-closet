@@ -46,9 +46,12 @@ export function SceneOverlay() {
   const isPurpleDust = currentScene.id === 'purple-dust';
   const isForest = currentScene.id === 'forest';
   const isLake = currentScene.id === 'lake';
+  const isPortrait = currentScene.id === 'portrait';
+  const isPurplePearl = currentScene.id === 'purple-pearl';
   const isActTwo = isClock || isPurpleDust;
   const isActThreeWorld = isForest || isLake;
-  const isLowerBandScene = isActTwo || isActThreeWorld;
+  const isActThreePortraits = isPortrait || isPurplePearl;
+  const isLowerBandScene = isActTwo || isActThreeWorld || isActThreePortraits;
   const isFarewell = currentScene.id === 'farewell' || status === 'COMPLETED';
   const isTransitioning = status === 'TRANSITIONING' && transitionProgress > 0;
 
@@ -126,7 +129,11 @@ export function SceneOverlay() {
             ? 3.65
             : isLake
               ? 5.45
-              : 0;
+              : isPortrait
+                ? 7.35
+                : isPurplePearl
+                  ? 5.85
+                  : 0;
 
   return (
     <>
@@ -410,7 +417,7 @@ export function SceneOverlay() {
                 />
               </motion.div>
             ) : isForest ? (
-              /* Scene 08 — The Purple Forest (breeze-lifted poetic words after dust curtain parts) */
+              /* Scene 08 — The Purple Forest (clean poetic breeze-lifted line, no Act tag) */
               <motion.div
                 key="scene-forest"
                 initial={{ opacity: 0 }}
@@ -419,24 +426,10 @@ export function SceneOverlay() {
                 transition={{ duration: isReducedMotion ? 0.2 : 0.45 }}
                 className="flex max-w-lg flex-col items-center"
               >
-                <motion.p
-                  initial={
-                    isReducedMotion ? false : { opacity: 0, letterSpacing: '0.38em', y: 6 }
-                  }
-                  animate={{ opacity: 1, letterSpacing: '0.28em', y: 0 }}
-                  transition={{
-                    duration: isReducedMotion ? 0.15 : 0.85,
-                    delay: isReducedMotion ? 0 : 2.2,
-                    ease: [0.16, 1, 0.3, 1],
-                  }}
-                  className="font-cormorant text-xs font-medium uppercase text-soft-violet/90 sm:text-sm"
-                >
-                  {currentScene.actLabel}
-                </motion.p>
-                <h1 className="mt-2.5 font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
+                <h1 className="font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
                   <CadenceWordsText
                     text={currentScene.subtitle}
-                    delay={isReducedMotion ? 0 : 2.5}
+                    delay={isReducedMotion ? 0 : 2.35}
                     wordStagger={0.16}
                     variant="forest-breeze"
                     reducedMotion={isReducedMotion}
@@ -449,7 +442,7 @@ export function SceneOverlay() {
                   animate={{ scaleX: 1, opacity: 1 - lowerBandDissolve }}
                   transition={{
                     duration: isReducedMotion ? 0.15 : 0.75,
-                    delay: isReducedMotion ? 0 : 3.35,
+                    delay: isReducedMotion ? 0 : 3.25,
                     ease: [0.16, 1, 0.3, 1],
                   }}
                   className="mt-4 h-px w-12 origin-center bg-soft-violet/35"
@@ -466,24 +459,10 @@ export function SceneOverlay() {
                 transition={{ duration: isReducedMotion ? 0.2 : 0.45 }}
                 className="flex max-w-lg flex-col items-center"
               >
-                <motion.p
-                  initial={
-                    isReducedMotion ? false : { opacity: 0, letterSpacing: '0.38em', y: 6 }
-                  }
-                  animate={{ opacity: 1, letterSpacing: '0.28em', y: 0 }}
-                  transition={{
-                    duration: isReducedMotion ? 0.15 : 0.85,
-                    delay: isReducedMotion ? 0 : 4.35,
-                    ease: [0.16, 1, 0.3, 1],
-                  }}
-                  className="font-cormorant text-xs font-medium uppercase text-soft-violet/90 sm:text-sm"
-                >
-                  {currentScene.title}
-                </motion.p>
-                <h1 className="mt-2.5 font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
+                <h1 className="font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
                   <CadenceWordsText
                     text={currentScene.subtitle}
-                    delay={isReducedMotion ? 0 : 4.6}
+                    delay={isReducedMotion ? 0 : 4.5}
                     wordStagger={0.16}
                     variant="lake-ripple"
                     reducedMotion={isReducedMotion}
@@ -496,15 +475,112 @@ export function SceneOverlay() {
                   animate={{ scaleX: 1, opacity: 1 - lowerBandDissolve }}
                   transition={{
                     duration: isReducedMotion ? 0.15 : 0.75,
-                    delay: isReducedMotion ? 0 : 5.2,
+                    delay: isReducedMotion ? 0 : 5.15,
                     ease: [0.16, 1, 0.3, 1],
                   }}
                   className="mt-4 h-px w-12 origin-center bg-soft-violet/35"
                   aria-hidden="true"
                 />
               </motion.div>
+            ) : isPortrait ? (
+              /* Scenes 10–11 — The Three Portraits (arrives strictly after all 3 photographs materialize) */
+              <motion.div
+                key="scene-portrait"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 - lowerBandDissolve }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: isReducedMotion ? 0.2 : 0.45 }}
+                className="flex max-w-lg flex-col items-center"
+              >
+                <h1 className="font-cormorant text-2xl font-medium italic leading-snug text-pearl-white text-balance sm:text-4xl">
+                  <CadenceWordsText
+                    text={currentScene.subtitle}
+                    delay={isReducedMotion ? 0 : 6.1}
+                    wordStagger={0.16}
+                    variant="lake-ripple"
+                    reducedMotion={isReducedMotion}
+                    highlightWords={['moments', 'violet', 'light']}
+                    highlightClassName="text-lavender-mist"
+                  />
+                </h1>
+                <motion.div
+                  initial={isReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+                  animate={{ scaleX: 1, opacity: 1 - lowerBandDissolve }}
+                  transition={{
+                    duration: isReducedMotion ? 0.15 : 0.75,
+                    delay: isReducedMotion ? 0 : 7.0,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="mt-4 h-px w-12 origin-center bg-soft-violet/35"
+                  aria-hidden="true"
+                />
+              </motion.div>
+            ) : isPurplePearl ? (
+              /* Scenes 12–13 — Primary Identity Reveal: GIFTIE XO · THE PURPLE PEARL */
+              <motion.div
+                key="scene-purple-pearl"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: isReducedMotion ? 0.2 : 0.4 }}
+                className="flex w-full max-w-xl flex-col items-center"
+              >
+                <h1 className="font-playfair text-3xl font-medium tracking-[0.14em] text-pearl-white sm:text-5xl">
+                  <KineticScatterText
+                    text="GIFTIE XO"
+                    delay={isReducedMotion ? 0 : 1.3}
+                    charStagger={0.055}
+                    scatterProgress={lowerBandDissolve}
+                    reducedMotion={isReducedMotion}
+                    spread={1.1}
+                    breathe
+                  />
+                </h1>
+
+                <p className="mt-2 font-cormorant text-xs font-medium tracking-[0.32em] uppercase text-soft-violet sm:text-base">
+                  <TypewriterPearlText
+                    text="THE PURPLE PEARL"
+                    startDelaySec={isReducedMotion ? 0 : 2.15}
+                    charIntervalMs={56}
+                    scatterProgress={lowerBandDissolve}
+                    reducedMotion={isReducedMotion}
+                    cursorColorClass="bg-lavender-mist"
+                    spread={0.95}
+                  />
+                </p>
+
+                <div
+                  className="mt-3.5 max-w-lg font-cormorant text-lg italic leading-relaxed text-lavender-mist/90 text-balance sm:text-2xl"
+                  style={{ opacity: Math.max(0, 1 - lowerBandDissolve * 1.2) }}
+                >
+                  <CadenceWordsText
+                    text="“Every journey has a story, every story has someone who refuses to stop.”"
+                    delay={isReducedMotion ? 0 : 3.3}
+                    wordStagger={0.16}
+                    variant="momentum-glide"
+                    reducedMotion={isReducedMotion}
+                    highlightWords={['story', 'refuses', 'stop']}
+                    highlightClassName="text-pearl-white"
+                  />
+                </div>
+
+                <motion.div
+                  initial={isReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+                  animate={{
+                    scaleX: Math.max(0, 1 - lowerBandDissolve),
+                    opacity: Math.max(0, 1 - lowerBandDissolve * 1.3),
+                  }}
+                  transition={{
+                    duration: isReducedMotion ? 0.15 : 0.85,
+                    delay: isReducedMotion ? 0 : 5.35,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="mt-4 h-px w-14 origin-center bg-soft-violet/40"
+                  aria-hidden="true"
+                />
+              </motion.div>
             ) : (
-              /* Structural foundation presentation for Phases 05–06 scenes */
+              /* Structural foundation presentation for Phase 06 scenes */
               <motion.div
                 key={currentScene.id}
                 initial={{ opacity: 0, y: isReducedMotion ? 0 : 14 }}
