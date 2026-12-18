@@ -27,6 +27,7 @@ const inter = Inter({
 
 function resolveMetadataBase(): URL | undefined {
   const raw =
+    process.env.NEXT_PUBLIC_SITE_URL ||
     process.env.APP_URL ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined);
   if (!raw) return undefined;
@@ -40,14 +41,22 @@ function resolveMetadataBase(): URL | undefined {
 const SITE_TITLE = 'Giftie XO Closet — The Purple Pearl';
 const SITE_DESCRIPTION =
   'An interactive cinematic storytelling experience dedicated to Giftie XO — The Purple Pearl. Creative direction and development by Joel Amosu (JAM).';
+const CREATOR_LOGO_URL = 'https://coachjam.vercel.app/logo.png';
+const PREVIEW_IMAGE_URL = '/images/preview.jpg';
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   applicationName: 'Giftie XO Closet',
-  authors: [{ name: 'Joel Amosu (JAM)' }],
+  authors: [{ name: 'Joel Amosu (JAM)', url: 'https://coachjam.vercel.app' }],
   creator: 'Joel Amosu (JAM)',
+  publisher: 'JAM',
+  icons: {
+    icon: [{ url: CREATOR_LOGO_URL, type: 'image/png' }],
+    shortcut: [{ url: CREATOR_LOGO_URL, type: 'image/png' }],
+    apple: [{ url: CREATOR_LOGO_URL, type: 'image/png' }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
@@ -60,8 +69,14 @@ export const metadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: '/images/giftie-01.webp',
+        url: PREVIEW_IMAGE_URL,
+        width: 1200,
+        height: 630,
         alt: 'Giftie XO Closet — The Purple Pearl',
+      },
+      {
+        url: CREATOR_LOGO_URL,
+        alt: 'JAM — Joel Amosu Logo',
       },
     ],
   },
@@ -69,7 +84,10 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: ['/images/giftie-01.webp'],
+    images: [PREVIEW_IMAGE_URL],
+  },
+  other: {
+    'og:logo': CREATOR_LOGO_URL,
   },
 };
 
@@ -90,10 +108,22 @@ const STRUCTURED_DATA = {
   name: SITE_TITLE,
   alternateName: 'The Purple Pearl',
   description: SITE_DESCRIPTION,
+  image: PREVIEW_IMAGE_URL,
   creator: {
     '@type': 'Person',
     name: 'Joel Amosu',
     alternateName: 'JAM',
+    url: 'https://coachjam.vercel.app',
+    image: CREATOR_LOGO_URL,
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: 'JAM',
+    url: 'https://coachjam.vercel.app',
+    logo: {
+      '@type': 'ImageObject',
+      url: CREATOR_LOGO_URL,
+    },
   },
   about: 'Giftie XO — The Purple Pearl',
   inLanguage: 'en',

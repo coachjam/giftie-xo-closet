@@ -1,7 +1,19 @@
+# Dependencies
 node_modules/
+
+# Next.js & build artifacts
 .next/
+out/
 coverage/
-.DS_Store
-*.log
+tsconfig.tsbuildinfo
+
+# Local environment & logs
 .env*
-!.env.example
+*.log
+.DS_Store
+
+# Platform & deployment workspace files
+.vercel/
+.aistudio/
+metadata.json
+public/assets/aistudio/

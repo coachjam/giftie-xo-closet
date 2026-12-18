@@ -9,7 +9,7 @@ import { useExperienceStore } from '@/src/store/useExperienceStore';
 
 /**
  * Scenes 17–18 — Closing farewell message and creator credits in pearl-white stillness.
- * Arrives strictly after the 3D purple world dissolves into white light.
+ * Enters crisply as the purple world dissolves so the transition from Closet feels immediate.
  */
 export function Credits() {
   const { restart } = useScene();
@@ -20,8 +20,8 @@ export function Credits() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{
-        duration: isReducedMotion ? 0.2 : 0.65,
-        delay: isReducedMotion ? 0 : 1.35,
+        duration: isReducedMotion ? 0.15 : 0.45,
+        delay: isReducedMotion ? 0 : 0.22,
       }}
       className="pointer-events-auto mx-auto flex max-w-xl flex-col items-center px-3 text-center text-night-violet [text-shadow:0_1px_14px_rgba(253,251,255,0.92)]"
       aria-label="Closing message and credits"
@@ -29,8 +29,8 @@ export function Credits() {
       <p className="font-cormorant text-[1.75rem] font-medium leading-[1.22] text-balance text-night-violet sm:text-5xl">
         <TypewriterPearlText
           text="Thank you for visiting my closet."
-          startDelaySec={isReducedMotion ? 0 : 1.5}
-          charIntervalMs={44}
+          startDelaySec={isReducedMotion ? 0 : 0.32}
+          charIntervalMs={28}
           reducedMotion={isReducedMotion}
           cursorColorClass="bg-royal-purple/75"
         />
@@ -40,8 +40,8 @@ export function Credits() {
         initial={isReducedMotion ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{
-          duration: isReducedMotion ? 0.15 : 0.75,
-          delay: isReducedMotion ? 0 : 3.2,
+          duration: isReducedMotion ? 0.15 : 0.55,
+          delay: isReducedMotion ? 0 : 1.3,
           ease: [0.16, 1, 0.3, 1],
         }}
         className="mt-4 font-inter text-sm tracking-wide text-deep-purple/90 sm:mt-5"
@@ -53,8 +53,8 @@ export function Credits() {
         initial={isReducedMotion ? false : { opacity: 0, scale: 0.94 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{
-          duration: isReducedMotion ? 0.15 : 0.85,
-          delay: isReducedMotion ? 0 : 3.7,
+          duration: isReducedMotion ? 0.15 : 0.6,
+          delay: isReducedMotion ? 0 : 1.6,
           ease: [0.16, 1, 0.3, 1],
         }}
         className="mt-2 flex items-center gap-2.5"
@@ -78,8 +78,8 @@ export function Credits() {
         initial={isReducedMotion ? false : { scaleX: 0, opacity: 0 }}
         animate={{ scaleX: 1, opacity: 1 }}
         transition={{
-          duration: isReducedMotion ? 0.15 : 0.8,
-          delay: isReducedMotion ? 0 : 4.35,
+          duration: isReducedMotion ? 0.15 : 0.55,
+          delay: isReducedMotion ? 0 : 1.9,
           ease: [0.16, 1, 0.3, 1],
         }}
         className="my-6 h-px w-16 origin-center bg-soft-violet/70 sm:my-7"
@@ -90,8 +90,8 @@ export function Credits() {
         initial={isReducedMotion ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{
-          duration: isReducedMotion ? 0.15 : 0.9,
-          delay: isReducedMotion ? 0 : 4.65,
+          duration: isReducedMotion ? 0.15 : 0.65,
+          delay: isReducedMotion ? 0 : 2.1,
           ease: [0.16, 1, 0.3, 1],
         }}
         className="space-y-1.5 text-deep-purple/90"
@@ -99,8 +99,8 @@ export function Credits() {
         <p className="font-cormorant text-lg italic sm:text-xl">
           <CadenceWordsText
             text={BRAND_IDENTITY.closingStatement}
-            delay={isReducedMotion ? 0 : 4.75}
-            wordStagger={0.12}
+            delay={isReducedMotion ? 0 : 2.15}
+            wordStagger={0.08}
             variant="lake-ripple"
             reducedMotion={isReducedMotion}
           />
@@ -123,8 +123,8 @@ export function Credits() {
         initial={isReducedMotion ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{
-          duration: isReducedMotion ? 0.15 : 0.75,
-          delay: isReducedMotion ? 0 : 5.55,
+          duration: isReducedMotion ? 0.15 : 0.55,
+          delay: isReducedMotion ? 0 : 2.6,
           ease: [0.16, 1, 0.3, 1],
         }}
         className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-full border border-royal-purple/35 bg-pearl-white/95 px-5 py-2.5 font-inter text-xs font-medium tracking-wide text-deep-purple transition-colors duration-200 hover:border-royal-purple hover:bg-lavender-mist/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-royal-purple whitespace-nowrap sm:mt-8"

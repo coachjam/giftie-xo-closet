@@ -182,7 +182,7 @@ export function FarewellScene(props: SceneComponentProps) {
     if (!host) return;
 
     const count =
-      qualityProfile === 'HIGH' ? 1100 : qualityProfile === 'BALANCED' ? 700 : 380;
+      qualityProfile === 'HIGH' ? 720 : qualityProfile === 'BALANCED' ? 480 : 260;
     const rand = seededRandom(161718);
 
     const startPos = new Float32Array(count * 3);
@@ -305,28 +305,28 @@ export function FarewellScene(props: SceneComponentProps) {
       sceneId: 'farewell',
     });
 
-    // 1. Dissolving purple world gathers toward the radiant center (0.0s -> 1.35s)
+    // 1. Dissolving purple world gathers swiftly toward the radiant center (0.0s -> 0.58s)
     tl.to(
       state,
       {
         converge: 1,
-        flashBloom: 0.72,
-        duration: 1.35,
-        ease: 'power2.inOut',
+        flashBloom: 0.65,
+        duration: 0.58,
+        ease: 'power2.out',
       },
       0,
     )
-      // 2. Radiant white bloom softens into sparse peaceful motes around the final message
+      // 2. Radiant white bloom softens immediately into serene motes framing the credits
       .to(
         state,
         {
           release: 1,
           flashBloom: 0,
-          particleOpacity: 0.72,
-          duration: 1.65,
+          particleOpacity: 0.68,
+          duration: 0.95,
           ease: 'power2.out',
         },
-        1.25,
+        0.52,
       )
       // 3. Final purple butterfly glides peacefully upward and fades into light
       .to(
@@ -334,10 +334,10 @@ export function FarewellScene(props: SceneComponentProps) {
         {
           butterflyLiftY: 2.35,
           butterflyVis: 0,
-          duration: 5.5,
+          duration: 4.5,
           ease: 'sine.inOut',
         },
-        1.6,
+        0.75,
       );
 
     return () => {

@@ -38,7 +38,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     assetIds: ['model-purple-butterfly', 'piano-main'],
     audioTracks: ['piano-main'],
     idleDelayMs: 4600,
-    transitionDurationSec: 1.15,
+    transitionDurationSec: 0.9,
   },
   {
     id: 'welcome',
@@ -76,7 +76,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     assetIds: ['model-purple-butterfly', 'piano-main', 'magical-chimes'],
     audioTracks: ['piano-main', 'magical-chimes'],
     idleDelayMs: 3800,
-    transitionDurationSec: 1.45,
+    transitionDurationSec: 1.05,
   },
   {
     id: 'clock',
@@ -114,7 +114,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     assetIds: ['model-antique-clock', 'piano-main', 'clock-ticking'],
     audioTracks: ['piano-main', 'clock-ticking'],
     idleDelayMs: 4500,
-    transitionDurationSec: 1.1,
+    transitionDurationSec: 0.9,
   },
   {
     id: 'purple-dust',
@@ -152,7 +152,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     assetIds: ['model-antique-clock', 'piano-main', 'clock-ticking'],
     audioTracks: ['piano-main', 'clock-ticking'],
     idleDelayMs: 7600,
-    transitionDurationSec: 1.35,
+    transitionDurationSec: 1.0,
   },
   {
     id: 'forest',
@@ -190,7 +190,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     assetIds: ['model-purple-forest', 'model-purple-butterfly', 'piano-main', 'forest-ambience'],
     audioTracks: ['piano-main', 'forest-ambience'],
     idleDelayMs: 5600,
-    transitionDurationSec: 1.2,
+    transitionDurationSec: 0.95,
   },
   {
     id: 'lake',
@@ -228,7 +228,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     assetIds: ['model-purple-forest', 'model-purple-butterfly', 'piano-main', 'water-ambience'],
     audioTracks: ['piano-main', 'water-ambience'],
     idleDelayMs: 6800,
-    transitionDurationSec: 1.1,
+    transitionDurationSec: 0.9,
   },
   {
     id: 'portrait',
@@ -273,7 +273,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     ],
     audioTracks: ['piano-main', 'water-ambience'],
     idleDelayMs: 9200,
-    transitionDurationSec: 1.25,
+    transitionDurationSec: 0.95,
   },
   {
     id: 'purple-pearl',
@@ -317,7 +317,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     ],
     audioTracks: ['piano-main', 'magical-chimes'],
     idleDelayMs: 7600,
-    transitionDurationSec: 1.45,
+    transitionDurationSec: 1.05,
   },
   {
     id: 'monument',
@@ -361,7 +361,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     ],
     audioTracks: ['piano-main', 'water-ambience', 'magical-chimes'],
     idleDelayMs: 7600,
-    transitionDurationSec: 1.3,
+    transitionDurationSec: 0.95,
   },
   {
     id: 'closet',
@@ -407,7 +407,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     ],
     audioTracks: ['piano-main', 'magical-chimes'],
     idleDelayMs: 18000,
-    transitionDurationSec: 1.4,
+    transitionDurationSec: 1.0,
   },
   {
     id: 'farewell',
@@ -445,7 +445,7 @@ export const SCENE_DEFINITIONS: readonly SceneDefinition[] = [
     assetIds: ['model-purple-butterfly', 'piano-main'],
     audioTracks: ['piano-main'],
     idleDelayMs: 6000,
-    transitionDurationSec: 1.35,
+    transitionDurationSec: 0.72,
   },
 ] as const;
 

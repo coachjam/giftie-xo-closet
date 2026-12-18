@@ -153,9 +153,13 @@ export class ExperienceController {
     sceneId: SceneId,
     onProgress?: (ratio: number) => void,
   ): Promise<void> {
-    await this.assetManager.preloadSceneAssets(sceneId, (progress) => {
-      onProgress?.(progress.ratio);
-    });
+    await this.assetManager.preloadSceneAssets(
+      sceneId,
+      (progress) => {
+        onProgress?.(progress.ratio);
+      },
+      { nonBlockingOptional: true },
+    );
     await this.sceneManager.prepareScene(sceneId);
   }
 
@@ -356,12 +360,12 @@ export class ExperienceController {
 
     const delayTimer = window.setTimeout(() => {
       if (typeof win.requestIdleCallback === 'function') {
-        const idleId = win.requestIdleCallback(runPreload, { timeout: 2500 });
+        const idleId = win.requestIdleCallback(runPreload, { timeout: 1600 });
         this.cancelIdlePreload = () => win.cancelIdleCallback?.(idleId);
       } else {
         runPreload();
       }
-    }, 900);
+    }, 400);
 
     this.cancelIdlePreload = () => {
       window.clearTimeout(delayTimer);

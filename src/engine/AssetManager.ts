@@ -35,14 +35,47 @@ export class AssetManager {
    * Progressively loads only the assets associated with a specific upcoming scene.
    * Reuses cached records (including cached missing optional assets), deduplicates
    * in-flight requests, and throws only when a required (non-optional) asset fails.
+   *
+   * When `nonBlockingOptional` is true, optional non-image assets (such as optional
+   * `.glb` models or `.mp3` files that have immediate procedural/Web Audio fallbacks)
+   * are warmed in the background so scene transitions start with zero network stall.
    */
   async preloadSceneAssets(
     sceneId: SceneId,
     onProgress?: ProgressCallback,
+    options?: { nonBlockingOptional?: boolean },
   ): Promise<LoadedAssetRecord[]> {
     const assets = getAssetsForScene(sceneId);
-    const records = await this.loadBatch(assets, onProgress);
+    const nonBlockingOptional = options?.nonBlockingOptional ?? false;
 
+    if (!nonBlockingOptional) {
+      const records = await this.loadBatch(assets, onProgress);
+      const requiredFailure = records.find(
+        (record) => !record.definition.optional && record.status !== 'LOADED',
+      );
+      if (requiredFailure) {
+        throw new Error(
+          requiredFailure.errorMessage ??
+            `Required asset "${requiredFailure.definition.id}" failed to load for scene "${sceneId}".`,
+        );
+      }
+      return records;
+    }
+
+    const blockingAssets = assets.filter(
+      (asset) => !asset.optional || asset.type === 'image',
+    );
+    const backgroundAssets = assets.filter(
+      (asset) => asset.optional && asset.type !== 'image',
+    );
+
+    if (backgroundAssets.length > 0) {
+      void this.loadBatch(backgroundAssets).catch(() => {
+        // Optional background probes are non-fatal.
+      });
+    }
+
+    const records = await this.loadBatch(blockingAssets, onProgress);
     const requiredFailure = records.find(
       (record) => !record.definition.optional && record.status !== 'LOADED',
     );
@@ -272,6 +305,12 @@ export class AssetManager {
 
   disposeSceneAssets(sceneId: SceneId, retainSharedWith?: SceneId): void {
     for (const [assetId, record] of this.cache.entries()) {
+      // Keep the three lightweight decoded portrait images warm across the session
+      // so navigating between Portrait, Purple Pearl, and Closet never re-decodes them.
+      if (record.definition.type === 'image' && record.definition.sceneIds.length > 1) {
+        continue;
+      }
+
       const belongsToScene = record.definition.sceneIds.includes(sceneId);
       const sharedWithTarget =
         retainSharedWith !== undefined && record.definition.sceneIds.includes(retainSharedWith);
